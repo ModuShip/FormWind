@@ -83,6 +83,7 @@ line.ItemsFor = row => LinesOf(grid.Rows[row].Cells["Category"].Value);   // nul
   <li><code>ItemsFor</code> gives each row its own choices (dependent lists). The list, typing to select and the shown text use them; a value missing from the row's list is still shown from <code>Items</code>.</li>
   <li>Without <code>CommitOnSelect</code> the value goes to the bound row at once, but a <code>DataRow</code> stays <code>Unchanged</code> until the row is left or its edit is ended, as with any grid cell.</li>
   <li>A read-only row: set <code>cell.ReadOnly</code>. <code>TwSelectCell.OpenMenu</code> is the open list, for tests.</li>
+  <li>Locks: <code>TwGrid.SetRowLock(grid, row =&gt; …)</code> locks whole rows, <code>TwGrid.SetCellLock(grid, (row, column) =&gt; …)</code> single cells and <code>TwSelectColumn.LockedFor</code> the cells of one column. A locked cell is drawn as plain text, its list does not open and editing is cancelled. A grid that draws some cells itself asks <code>TwGrid.IsRowLocked</code> / <code>IsCellLocked</code>.</li>
 </ul>
 
 <h2>Row rules</h2>

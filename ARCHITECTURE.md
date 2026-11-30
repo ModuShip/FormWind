@@ -117,7 +117,7 @@ WinForms has no anti-aliased corners, shadows or focus rings, so FormWind draws 
 | --- | --- | --- |
 | `ITwChrome` | `Tw*` controls (`TwButton`, `TwPanel`, `TwTextBox` …) | The applier passes a `TwChrome` (radius, per-side borders, gradient); the control paints itself, anti-aliased (`TwPainter`). |
 | `TwDecorator` | Standard controls | A `Region` for the corners, plus painting for borders and gradients (on panels). Corners are not anti-aliased. |
-| `TwOutset` | Shadows, focus rings, frames of native text boxes | Drawn on the parent, outside the control's bounds. Shadows are blurred once per radius, blur and color and drawn nine-slice (`TwShadowRenderer`, an LRU cache limited by bytes). |
+| `TwOutset` | Shadows, focus rings, frames of native text boxes | Drawn on the parent, outside the control's bounds (`frame-inside`: `TwInsideFrame` draws a text box's frame in its own non-client area). Shadows are blurred once per radius, blur and color and drawn nine-slice (`TwShadowRenderer`, an LRU cache limited by bytes). |
 
 Other files in this folder are thin wrappers around a single Windows feature: DWM title bars and backdrops
 (`TwTitleBar`), dark native scrollbars and tooltips (`TwNativeTheme`, `TwNativeToolTips`), High Contrast

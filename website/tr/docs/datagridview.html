@@ -83,6 +83,7 @@ line.ItemsFor = row => LinesOf(grid.Rows[row].Cells["Category"].Value);   // nul
   <li><code>ItemsFor</code> her satıra kendi seçeneklerini verir (bağımlı listeler). Liste, yazarak seçme ve görünen metin bunları kullanır; satırın listesinde olmayan bir değer yine <code>Items</code>'tan gösterilir.</li>
   <li><code>CommitOnSelect</code> olmadan değer bağlı satıra hemen yazılır, ama <code>DataRow</code> her tablo hücresinde olduğu gibi satırdan çıkılana ya da düzenleme bitene kadar <code>Unchanged</code> kalır.</li>
   <li>Salt okunur satır: <code>cell.ReadOnly</code>. <code>TwSelectCell.OpenMenu</code> açık listedir (testler için).</li>
+  <li>Kilitler: <code>TwGrid.SetRowLock(grid, row =&gt; …)</code> satırların tamamını, <code>TwGrid.SetCellLock(grid, (row, column) =&gt; …)</code> tek tek hücreleri, <code>TwSelectColumn.LockedFor</code> tek bir sütunun hücrelerini kilitler. Kilitli hücre düz metin olarak çizilir, listesi açılmaz ve düzenleme iptal edilir. Bazı hücreleri kendisi çizen grid <code>TwGrid.IsRowLocked</code> / <code>IsCellLocked</code> ile sorar.</li>
 </ul>
 
 <h2 id="row-rules">Satır kuralları</h2>
