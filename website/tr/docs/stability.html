@@ -1,9 +1,9 @@
 <!--
 title: Sürümleme ve API kararlılığı
-description: FormWind'in önizleme süresince neyi kararlı tuttuğu: public API, class'ların anlamı ve tema dosyası biçimi; hangi genişletme noktalarının deneysel olduğu (FW9001).
+description: FormWind'in 1.0'a kadar neyi kararlı tuttuğu: public API, class'ların anlamı ve tema dosyası biçimi; hangi genişletme noktalarının deneysel olduğu (FW9001).
 -->
 <h1>Sürümleme ve API kararlılığı</h1>
-<p class="lead">FormWind önizleme aşamasındadır (0.x). Minor sürümler hâlâ geriye uyumsuz değişiklik içerebilir; her biri <a href="https://github.com/ModuShip/FormWind/blob/main/CHANGELOG.md" rel="noopener">değişiklik günlüğünde</a> <em>Changed</em> ya da <em>Removed</em> altında listelenir. Bir yükseltmenin neye dokunabileceğini görebilmeniz için üç sözleşme ayrı ayrı izlenir.</p>
+<p class="lead">FormWind 0.x sürümündedir. 1.0'a kadar minor sürümler hâlâ geriye uyumsuz değişiklik içerebilir; her biri <a href="https://github.com/ModuShip/FormWind/blob/main/CHANGELOG.md" rel="noopener">değişiklik günlüğünde</a> <em>Changed</em> ya da <em>Removed</em> altında listelenir. Bir yükseltmenin neye dokunabileceğini görebilmeniz için üç sözleşme ayrı ayrı izlenir.</p>
 
 <h2 id="public-api">Public API</h2>
 <p><code>TailwindProvider</code>, kontroller, <code>TwTheme</code>, hazır görünümler, olaylar ve class'lar public API'dir. İki paketin her public üyesi <code>PublicAPI.Shipped.txt</code> ve <code>PublicAPI.Unshipped.txt</code> dosyalarında listelenir; bu dosyalar güncellenmeden bir üye eklenir ya da kaldırılırsa derleme uyarır. Yalnızca kütüphanenin kullandığı yardımcılar (Designer tipleri dahil) internal'dır.</p>

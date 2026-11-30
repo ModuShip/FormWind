@@ -39,7 +39,7 @@ btnSave  →  Classes: "bg-blue-600 text-white px-4 py-2 rounded-md font-bold ho
 
 ## Quick start
 
-1. Add the package (`dotnet add package FormWind --prerelease` while FormWind is in preview) or a project reference to `src/FormWind`.
+1. Add the package (`dotnet add package FormWind`) or a project reference to `src/FormWind`.
 2. In `Program.Main`, load the theme before any form is opened (the default theme is used if the file does not exist):
 
    ```csharp
@@ -111,7 +111,7 @@ dotnet new install FormWind.Templates
 dotnet new formwind-app -n MyApp --Framework net8.0-windows --Preset fluent --Krypton true
 ```
 
-`--Framework`: `net8.0-windows` (default), `net9.0-windows`, `net10.0-windows`, `net472`; `--Preset`: `tailwind` (default), `fluent`, `antd`, `material` (see [Presets](#presets-and-autostyle)); `--Palette`: `v3` (default), `v4`; `--Krypton true`: adds the `FormWind.Krypton` package, registers `KryptonApplier` and binds the Krypton palette to the main form's theme (see [Krypton Toolkit](#krypton-toolkit)); `--FormWindVersion`: package version (default: the same version as the template package). For a preview, give the version explicitly when installing: `dotnet new install FormWind.Templates::0.1.10-preview.4`. Forms are built in code without the Designer and use `AutoScaleMode.Dpi`; the `net472` project comes with a manifest and App.config for PerMonitorV2 (see [Setup on .NET Framework](#setup-on-net-framework)). CI generates and builds the template in three variants on every run (default; `net472` with `v4`; `--Krypton true` with `material`).
+`--Framework`: `net8.0-windows` (default), `net9.0-windows`, `net10.0-windows`, `net472`; `--Preset`: `tailwind` (default), `fluent`, `antd`, `material` (see [Presets](#presets-and-autostyle)); `--Palette`: `v3` (default), `v4`; `--Krypton true`: adds the `FormWind.Krypton` package, registers `KryptonApplier` and binds the Krypton palette to the main form's theme (see [Krypton Toolkit](#krypton-toolkit)); `--FormWindVersion`: package version (default: the same version as the template package). A specific version is installed with `dotnet new install FormWind.Templates::0.2.0`. Forms are built in code without the Designer and use `AutoScaleMode.Dpi`; the `net472` project comes with a manifest and App.config for PerMonitorV2 (see [Setup on .NET Framework](#setup-on-net-framework)). CI generates and builds the template in three variants on every run (default; `net472` with `v4`; `--Krypton true` with `material`).
 
 ## Presets and AutoStyle
 
@@ -1272,7 +1272,7 @@ tw.SetClasses(lblTitle, "text-lg lg:text-2xl");
 [`website/llms.txt`](website/llms.txt) summarizes FormWind for coding agents. The `formwind-mcp` server ([`tools/FormWind.Mcp`](tools/FormWind.Mcp/README.md)) lets an agent check its work: `validate_classes` (unknown classes with suggestions), `explain_classes` (the values each state resolves to), `list_components`, `list_vocabulary` and `render` (a PNG of the control in light and dark mode, per state). It is read-only and runs no application code.
 
 ```bash
-dotnet tool install -g FormWind.Mcp --prerelease
+dotnet tool install -g FormWind.Mcp
 ```
 
 ```bash
@@ -1514,7 +1514,7 @@ samples/FormWind.Showcase/bin/Debug/net472/FormWind.Showcase.exe --snapshot ligh
 
 ## API stability
 
-FormWind is in preview (0.x): minor versions may contain breaking changes; they are listed under *Changed* or *Removed* in the [changelog](CHANGELOG.md). Three contracts are kept apart:
+Until 1.0 (0.x), minor versions may contain breaking changes; they are listed under *Changed* or *Removed* in the [changelog](CHANGELOG.md). Three contracts are kept apart:
 
 - **Public API:** `TailwindProvider`, the controls, `TwTheme`, presets, events and the classes. Every public member is tracked (see [Public API](#public-api)); from 1.0 changes follow [Semantic Versioning](CONTRIBUTING.md#versioning).
 - **Class syntax:** what a class means is pinned by tests that do not compile against it: `tests/FormWind.Tests/Golden/parse.txt` holds the resolved style of about 70 sample class strings (with their variants, parts, presets and the v4 palette), and `GoldenParseTests` fails when one changes. An intended change is written with `FORMWIND_UPDATE_BASELINES=1` and listed in the changelog.

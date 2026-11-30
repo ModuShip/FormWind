@@ -1,9 +1,9 @@
 <!--
 title: Versioning and API stability
-description: What FormWind keeps stable during the preview: the public API, the meaning of the classes and the theme file format, and which extension points are experimental (FW9001).
+description: What FormWind keeps stable before 1.0: the public API, the meaning of the classes and the theme file format, and which extension points are experimental (FW9001).
 -->
 <h1>Versioning and API stability</h1>
-<p class="lead">FormWind is in preview (0.x). Minor versions may still contain breaking changes, and each one is listed under <em>Changed</em> or <em>Removed</em> in the <a href="https://github.com/ModuShip/FormWind/blob/main/CHANGELOG.md" rel="noopener">changelog</a>. Three contracts are tracked separately, so you can tell what an upgrade may touch.</p>
+<p class="lead">FormWind is at 0.x. Until 1.0, minor versions may still contain breaking changes, and each one is listed under <em>Changed</em> or <em>Removed</em> in the <a href="https://github.com/ModuShip/FormWind/blob/main/CHANGELOG.md" rel="noopener">changelog</a>. Three contracts are tracked separately, so you can tell what an upgrade may touch.</p>
 
 <h2 id="public-api">Public API</h2>
 <p><code>TailwindProvider</code>, the controls, <code>TwTheme</code>, the presets, the events and the classes form the public API. Every public member of both packages is listed in <code>PublicAPI.Shipped.txt</code> and <code>PublicAPI.Unshipped.txt</code>, and the build warns when a member is added or removed without updating them. Helpers used only by the library, including the Designer types, are internal.</p>

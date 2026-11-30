@@ -39,7 +39,7 @@ btnSave  →  Classes: "bg-blue-600 text-white px-4 py-2 rounded-md font-bold ho
 
 ## Hızlı başlangıç
 
-1. Paketi ekleyin (FormWind önizlemedeyken `dotnet add package FormWind --prerelease`) ya da `src/FormWind` projesine proje referansı verin.
+1. Paketi ekleyin (`dotnet add package FormWind`) ya da `src/FormWind` projesine proje referansı verin.
 2. `Program.Main` içinde, formlar açılmadan önce temayı yükleyin (dosya yoksa varsayılan tema kullanılır):
 
    ```csharp
@@ -111,7 +111,7 @@ dotnet new install FormWind.Templates
 dotnet new formwind-app -n MyApp --Framework net8.0-windows --Preset fluent --Krypton true
 ```
 
-`--Framework`: `net8.0-windows` (varsayılan), `net9.0-windows`, `net10.0-windows`, `net472`; `--Preset`: `tailwind` (varsayılan), `fluent`, `antd`, `material` (bkz. [Hazır görünümler](#hazır-görünümler-ve-autostyle)); `--Palette`: `v3` (varsayılan), `v4`; `--Krypton true`: `FormWind.Krypton` paketini ekler, `KryptonApplier`'ı kaydeder ve Krypton paletini ana formun temasına bağlar (bkz. [Krypton Toolkit](#krypton-toolkit)); `--FormWindVersion`: paket sürümü (varsayılan: şablon paketiyle aynı sürüm). Önizleme sürümü için kurulumda sürümü açıkça verin: `dotnet new install FormWind.Templates::0.1.10-preview.4`. Formlar Designer'sız, kodla kurulur ve `AutoScaleMode.Dpi` kullanır; `net472` projesi PerMonitorV2 için manifest ve App.config ile gelir (bkz. [.NET Framework'te kurulum](#net-frameworkte-kurulum)). CI şablonu her çalışmada üç biçimde (varsayılan; `net472` ve `v4`; `--Krypton true` ve `material`) üretip derler.
+`--Framework`: `net8.0-windows` (varsayılan), `net9.0-windows`, `net10.0-windows`, `net472`; `--Preset`: `tailwind` (varsayılan), `fluent`, `antd`, `material` (bkz. [Hazır görünümler](#hazır-görünümler-ve-autostyle)); `--Palette`: `v3` (varsayılan), `v4`; `--Krypton true`: `FormWind.Krypton` paketini ekler, `KryptonApplier`'ı kaydeder ve Krypton paletini ana formun temasına bağlar (bkz. [Krypton Toolkit](#krypton-toolkit)); `--FormWindVersion`: paket sürümü (varsayılan: şablon paketiyle aynı sürüm). Belirli bir sürüm şöyle kurulur: `dotnet new install FormWind.Templates::0.2.0`. Formlar Designer'sız, kodla kurulur ve `AutoScaleMode.Dpi` kullanır; `net472` projesi PerMonitorV2 için manifest ve App.config ile gelir (bkz. [.NET Framework'te kurulum](#net-frameworkte-kurulum)). CI şablonu her çalışmada üç biçimde (varsayılan; `net472` ve `v4`; `--Krypton true` ve `material`) üretip derler.
 
 ## Hazır görünümler ve AutoStyle
 
@@ -1272,7 +1272,7 @@ tw.SetClasses(lblTitle, "text-lg lg:text-2xl");
 [`website/llms.txt`](website/llms.txt), FormWind'i kodlama ajanları için özetler. `formwind-mcp` sunucusu ([`tools/FormWind.Mcp`](tools/FormWind.Mcp/README.md)) ajanın yaptığı işi denetlemesini sağlar: `validate_classes` (öneriyle birlikte bilinmeyen class'lar), `explain_classes` (her durumun çözümlendiği değerler), `list_components`, `list_vocabulary` ve `render` (kontrolün açık ve koyu temada, durum başına PNG'si). Yalnızca okur ve uygulama kodu çalıştırmaz.
 
 ```bash
-dotnet tool install -g FormWind.Mcp --prerelease
+dotnet tool install -g FormWind.Mcp
 ```
 
 ```bash
@@ -1516,7 +1516,7 @@ samples/FormWind.Showcase/bin/Debug/net472/FormWind.Showcase.exe --snapshot ligh
 
 ## API kararlılığı
 
-FormWind ön sürümdedir (0.x): minor sürümler kırıcı değişiklik içerebilir; bunlar [değişiklik günlüğünde](CHANGELOG.md) *Changed* ya da *Removed* altında listelenir. Üç sözleşme ayrı tutulur:
+1.0'a kadar (0.x) minor sürümler kırıcı değişiklik içerebilir; bunlar [değişiklik günlüğünde](CHANGELOG.md) *Changed* ya da *Removed* altında listelenir. Üç sözleşme ayrı tutulur:
 
 - **Public API:** `TailwindProvider`, kontroller, `TwTheme`, hazır görünümler, olaylar ve class'lar. Her public üye izlenir (bkz. [Public API](#public-api)); 1.0'dan sonra değişiklikler [Semantic Versioning](CONTRIBUTING.md#versioning) kurallarına uyar.
 - **Class söz dizimi:** bir class'ın anlamı derleyicinin yakalayamadığı bir sözleşmedir ve testlerle sabitlenir: `tests/FormWind.Tests/Golden/parse.txt` yaklaşık 70 örnek class dizisinin çözümlenmiş stilini (varyantları, parçaları, hazır görünümleri ve v4 paletiyle) tutar; biri değişirse `GoldenParseTests` düşer. Bilinçli bir değişiklik `FORMWIND_UPDATE_BASELINES=1` ile yazılır ve değişiklik günlüğüne eklenir.

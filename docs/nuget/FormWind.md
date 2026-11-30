@@ -57,9 +57,9 @@ The looks are inspired by the named design systems; they are not those systems a
 - [FormWind.Krypton](https://www.nuget.org/packages/FormWind.Krypton): classes on Krypton Toolkit controls and a Krypton palette that follows the FormWind theme.
 - [FormWind.Templates](https://www.nuget.org/packages/FormWind.Templates): `dotnet new formwind-app`, an app with sign-in, list-detail and settings screens.
 
-## Preview status and known limitations
+## Versioning and known limitations
 
-FormWind is in preview (0.x): minor versions may contain breaking changes; they are listed in the [changelog](https://github.com/ModuShip/FormWind/blob/main/CHANGELOG.md). The extension points tied to System.Drawing and WinForms types (`IStyleApplier`, `TwStyle` …) are experimental and report FW9001 until it is suppressed.
+Until 1.0 (0.x), minor versions may contain breaking changes; they are listed in the [changelog](https://github.com/ModuShip/FormWind/blob/main/CHANGELOG.md). The extension points tied to System.Drawing and WinForms types (`IStyleApplier`, `TwStyle` …) are experimental and report FW9001 until it is suppressed.
 
 - Controls that paint themselves (e.g. owner-drawn grids) ignore FormWind's styles and may stay light in dark mode (owner-drawn grids: `TwGrid.EnableDarkInversion`).
 - The multi-line `Classes` editor window is available only in the .NET Framework Designer; the .NET 8+ Designer has the drop-down, smart tag and class builder.

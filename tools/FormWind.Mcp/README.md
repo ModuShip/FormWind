@@ -5,7 +5,7 @@ An [MCP](https://modelcontextprotocol.io) server for [FormWind](https://github.c
 ## Install
 
 ```bash
-dotnet tool install -g FormWind.Mcp --prerelease
+dotnet tool install -g FormWind.Mcp
 ```
 
 Requires Windows and the .NET 8 runtime (or newer). Add the server to your agent, for example in `.mcp.json` at the root of your project for Claude Code:
