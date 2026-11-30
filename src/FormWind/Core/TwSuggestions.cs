@@ -14,7 +14,7 @@ internal static class TwSuggestions
     {
         "dark", "forced-colors", "rtl", "ltr", "checked", "focus", "focus-visible", "hover", "group-hover", "active", "disabled",
         "invalid", "sm", "md", "lg", "xl", "2xl", "motion-safe", "motion-reduce",
-        "header", "cell", "alt", "selected", "row", "row-header", "match", "group", "footer", "item", "menu", "caption",
+        "header", "cell", "alt", "selected", "row", "row-header", "match", "group", "footer", "item", "menu", "top", "caption",
         "placeholder", "label", "hint", "error", "icon", "dot", "remove", "arrow",
     };
 
@@ -31,7 +31,7 @@ internal static class TwSuggestions
         "transition-all", "transition-shadow", "transition-none", "ease-linear", "ease-in", "ease-out", "ease-in-out",
         "animate-spin", "animate-pulse", "animate-none", "truncate", "backdrop-mica", "backdrop-acrylic", "backdrop-tabbed", "backdrop-none",
         "backdrop-blur", "backdrop-blur-none", "backdrop-blur-sm", "backdrop-blur-md", "backdrop-blur-lg", "backdrop-blur-xl", "backdrop-blur-2xl", "backdrop-blur-3xl",
-        "whitespace-nowrap", "whitespace-normal", "divide-x", "divide-y", "divide-x-0", "divide-y-0",
+        "whitespace-nowrap", "whitespace-normal", "frame-inside", "frame-outside", "divide-x", "divide-y", "divide-x-0", "divide-y-0",
     };
 
     private static readonly string[] ColorTargets = { "bg", "text", "border", "ring", "from", "via", "to", "divide", "shadow", "fill", "accent", "ring-offset" };

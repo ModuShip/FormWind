@@ -93,6 +93,12 @@ public sealed class TwStyle
     /// <summary><c>truncate</c>: text that does not fit is shortened with "…" (Label.AutoEllipsis).</summary>
     public bool? Truncate { get; set; }
 
+    /// <summary>
+    /// <c>frame-inside</c> = true: a native text box draws its border and corners inside its own bounds instead of on its
+    /// parent around it (<c>frame-outside</c>, the default), so a control laid over the box does not hide the frame.
+    /// </summary>
+    public bool? FrameInside { get; set; }
+
     /// <summary>Windows 11 window backdrop (<c>backdrop-mica</c>, <c>backdrop-acrylic</c>, <c>backdrop-tabbed</c>, <c>backdrop-none</c>); Form only.</summary>
     public TwBackdrop? Backdrop { get; set; }
 
@@ -154,7 +160,7 @@ public sealed class TwStyle
     /// </summary>
     internal void ApplyForcedColors(string? part, TwState state)
     {
-        bool highlighted = part == "selected" || ((part == "item" || part == "row") && (state & TwState.Hover) != 0);
+        bool highlighted = part == "selected" || ((part == "item" || part == "top" || part == "row") && (state & TwState.Hover) != 0);
         if (part is null)
         {
             BackColor = null;
@@ -245,6 +251,7 @@ public sealed class TwStyle
         TextAlign = other.TextAlign ?? TextAlign;
         NoWrap = other.NoWrap ?? NoWrap;
         Truncate = other.Truncate ?? Truncate;
+        FrameInside = other.FrameInside ?? FrameInside;
         Backdrop = other.Backdrop ?? Backdrop;
         BackdropBlur = other.BackdropBlur ?? BackdropBlur;
         Cursor = other.Cursor ?? Cursor;

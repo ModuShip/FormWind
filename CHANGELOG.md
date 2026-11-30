@@ -5,6 +5,38 @@ All notable changes to FormWind are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `frame-inside` draws a native text box's border and corners in the box's own non-client area instead of on its parent
+  around it, so a control laid over the box (a popup panel) no longer hides the frame. The frame takes room inside the box;
+  an auto-sized single-line box grows by it. `frame-outside` is the default.
+- `top:` part for MenuStrip / ToolStrip: the strip's own (top-level) items get their own colors (`top:hover:bg-*`,
+  `top:hover:text-*`, `top:text-*`) while the items of the menus that open keep `item:`. `TwMenuStyle.TopItemHoverBack` /
+  `TopItemHoverFore` report them.
+- `TwToast.MaxTextWidth` / `MinTextWidth` (and per notification `TwToastForm.MaxTextWidth` / `MinTextWidth`): the width
+  the message wraps at (280 px by default) and the narrowest a notification gets.
+- `TwNativeCorners` is public: `Round(form)` / `Set(form, TwCornerPreference)` give a frameless window Windows 11's
+  rounded corners without a P/Invoke of your own.
+- `TwWindowChrome.KeepClientSize` (default `true`).
+
+### Changed
+
+- **Breaking:** `TwWindowChrome` keeps the form's `ClientSize` when it removes (or gives back) the title bar: the window
+  gets smaller by the caption's height instead of the content growing by it (31 px at 100 %), and the form gets its
+  `Resize`. Remove workarounds that shrink the window yourself (`AdjustWindowRectEx` in `Load`), or the window ends up
+  31 px too short; `KeepClientSize = false` keeps the old behavior.
+- Font classes on an `AutoScaleMode.Font` form (or UserControl) no longer make WinForms rescale it and its children to
+  the new font at run time; the Designer's sizes stay, so layout classes do not have to be turned off for it. A DPI
+  scaling still pending is kept. In the Designer the font is still given the WinForms way, with the trace warning.
+
+### Fixed
+
+- A `DataGridView`'s `ColumnHeadersBorderStyle` and `RowHeadersVisible` set by the application after its classes were
+  put back on every refresh (a theme change, focus leaving the grid); they are now kept like the frame and grid lines.
+  `header:border-0` and `row-header:hidden` / `visible` still win.
+- `TwWindowChrome`: a form that laid itself out in `Resize` opened empty, because removing the caption only grew the
+  client area and raised no `Resize`.
+
 ## [0.1.10-preview.4] - 2026-11-26
 
 ### Added

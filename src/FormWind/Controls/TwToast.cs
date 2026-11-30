@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
-using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace FormWind;
@@ -70,6 +69,30 @@ public static class TwToast
     }
 
     private static Padding _inset;
+
+    /// <summary>
+    /// Widest the message and subtitle lines get before they wrap (96 DPI px, default 280); applies to the next notification
+    /// shown. <see cref="TwToastForm.MaxTextWidth"/> changes one notification.
+    /// </summary>
+    public static int MaxTextWidth
+    {
+        get => _maxTextWidth;
+        set => _maxTextWidth = Math.Max(1, value);
+    }
+
+    private static int _maxTextWidth = TwToastForm.DefaultMaxTextWidth;
+
+    /// <summary>
+    /// Narrowest the text column is (96 DPI px, default 0 = as wide as the text); with the same value as
+    /// <see cref="MaxTextWidth"/> every notification has one width. <see cref="TwToastForm.MinTextWidth"/> changes one.
+    /// </summary>
+    public static int MinTextWidth
+    {
+        get => _minTextWidth;
+        set => _minTextWidth = Math.Max(0, value);
+    }
+
+    private static int _minTextWidth;
 
     /// <summary>Curve of the slide in (default <see cref="TwEasing.Out"/>; <see cref="TwEasing.Spring"/> overshoots a little and settles).</summary>
     public static TwEasing EnterEasing { get; set; } = TwEasing.Out;
@@ -169,6 +192,11 @@ public sealed class TwToastForm : Form
     /// <summary>Fade-in and fade-out time (ms).</summary>
     internal const int FadeDuration = 150;
 
+    internal const int DefaultMaxTextWidth = 280;
+
+    private int _maxTextWidth = TwToast.MaxTextWidth;
+    private int _minTextWidth = TwToast.MinTextWidth;
+
     internal TwToastForm(string message, string? title, TwDialogKind kind, bool dark, int durationMs)
     {
         SuspendLayout();
@@ -204,11 +232,12 @@ public sealed class TwToastForm : Form
         var texts = new TwPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
         root.Controls.Add(texts);
         TitleLabel = new Label { AutoSize = true, Text = title ?? "", Visible = !string.IsNullOrEmpty(title) };
-        MessageLabel = new Label { AutoSize = true, Text = message, MaximumSize = new Size(280, 0) };
-        SubtitleLabel = new Label { AutoSize = true, MaximumSize = new Size(280, 0), Visible = false };
+        MessageLabel = new Label { AutoSize = true, Text = message };
+        SubtitleLabel = new Label { AutoSize = true, Visible = false };
         texts.Controls.Add(TitleLabel);
         texts.Controls.Add(MessageLabel);
         texts.Controls.Add(SubtitleLabel);
+        ApplyTextWidth();
         var close = new TwIcon { IconName = "x", Cursor = Cursors.Hand, AccessibleName = TwTexts.Current.Close, AccessibleRole = AccessibleRole.PushButton };
         close.Click += (_, _) => Dismiss();
         root.Controls.Add(close);
@@ -242,6 +271,44 @@ public sealed class TwToastForm : Form
     public Label TitleLabel { get; }
 
     public Label MessageLabel { get; }
+
+    /// <summary>
+    /// Widest the message and subtitle get before they wrap (96 DPI px); starts as <see cref="TwToast.MaxTextWidth"/>.
+    /// Setting it right after <see cref="TwToast.Show"/> resizes the notification and rearranges the stack.
+    /// </summary>
+    public int MaxTextWidth
+    {
+        get => _maxTextWidth;
+        set
+        {
+            _maxTextWidth = Math.Max(1, value);
+            ApplyTextWidth();
+        }
+    }
+
+    /// <summary>Narrowest the message and subtitle are (96 DPI px); starts as <see cref="TwToast.MinTextWidth"/>.</summary>
+    public int MinTextWidth
+    {
+        get => _minTextWidth;
+        set
+        {
+            _minTextWidth = Math.Max(0, value);
+            ApplyTextWidth();
+        }
+    }
+
+    // Kurucuda değerler 96 DPI'dadır ve form (AutoScaleMode.Dpi) onları ekrana ölçekler; tutamaç varken ölçek elle verilir.
+    private void ApplyTextWidth()
+    {
+        float scale = IsHandleCreated ? TwDpi.DeviceDpi(this) / 96f : 1f;
+        int max = (int)Math.Round(_maxTextWidth * scale);
+        int min = Math.Min(max, (int)Math.Round(_minTextWidth * scale));
+        foreach (var label in new[] { MessageLabel, SubtitleLabel })
+        {
+            label.MaximumSize = new Size(max, 0);
+            label.MinimumSize = new Size(min, 0);
+        }
+    }
 
     /// <summary>The muted line under the message (<see cref="Subtitle"/>).</summary>
     public Label SubtitleLabel { get; }
@@ -291,10 +358,7 @@ public sealed class TwToastForm : Form
     {
         base.OnHandleCreated(e);
         // Windows 11: yuvarlak köşe.
-        int round = 2;
-        try { DwmSetWindowAttribute(Handle, 33, ref round, sizeof(int)); }
-        catch (DllNotFoundException) { }
-        catch (EntryPointNotFoundException) { }
+        TwNativeCorners.Round(this);
     }
 
     protected override void OnShown(EventArgs e)
@@ -379,7 +443,4 @@ public sealed class TwToastForm : Form
         }
         base.Dispose(disposing);
     }
-
-    [DllImport("dwmapi.dll")]
-    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 }

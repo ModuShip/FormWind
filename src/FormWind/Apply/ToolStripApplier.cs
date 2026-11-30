@@ -21,6 +21,20 @@ internal sealed class TwMenuColors
     /// <summary>Background of text boxes and combo boxes hosted in a strip (<see cref="ToolStripTextBox"/>, <see cref="ToolStripComboBox"/>).</summary>
     public Color InputBack { get; set; } = Color.White;
     public Color? BottomBorder { get; set; }
+    /// <summary>Text color of the strip's own (top-level) items (<c>top:text-*</c>); <c>null</c> = <see cref="Fore"/>.</summary>
+    public Color? TopFore { get; set; }
+    /// <summary>Hover background of the strip's own items (<c>top:hover:bg-*</c>); <c>null</c> = <see cref="ItemHoverBack"/>.</summary>
+    public Color? TopHoverBack { get; set; }
+    /// <summary>Hover text color of the strip's own items (<c>top:hover:text-*</c>); <c>null</c> = <see cref="ItemHoverFore"/>.</summary>
+    public Color? TopHoverFore { get; set; }
+
+    /// <summary>The background a highlighted <paramref name="item"/> is drawn with: the strip's own items may have their own.</summary>
+    public Color HoverBackOf(ToolStripItem item) => !item.IsOnDropDown && TopHoverBack is Color top ? top : ItemHoverBack;
+
+    /// <summary>The text color of <paramref name="item"/>, highlighted or not.</summary>
+    public Color ForeOf(ToolStripItem item, bool highlighted) => item.IsOnDropDown
+        ? highlighted ? ItemHoverFore : Fore
+        : highlighted ? TopHoverFore ?? ItemHoverFore : TopFore ?? Fore;
     public float ItemRadius { get; set; } = 4;
     /// <summary>Height of the items of drop-down menus (device pixels, <c>item:h-*</c>); <c>null</c> = the menu's own.</summary>
     public int? ItemHeight { get; set; }
@@ -90,7 +104,7 @@ internal class TwToolStripRenderer : ToolStripRenderer
         var own = TwItemClasses.Resolve(e.Item, Colors.State | (highlighted ? TwState.Hover : TwState.None))?.ForeColor
             ?? ExplicitForeColor(e.Item);
         e.TextColor = !e.Item.Enabled ? Color.FromArgb(128, own ?? Colors.Fore)
-            : own ?? (highlighted ? Colors.ItemHoverFore : Colors.Fore);
+            : own ?? Colors.ForeOf(e.Item, highlighted);
         base.OnRenderItemText(e);
     }
 
@@ -114,7 +128,7 @@ internal class TwToolStripRenderer : ToolStripRenderer
             base.OnRenderItemImage(e);
             return;
         }
-        var color = !e.Item.Enabled ? Color.FromArgb(128, Colors.Fore) : IsHighlighted(e.Item) ? Colors.ItemHoverFore : Colors.Fore;
+        var color = !e.Item.Enabled ? Color.FromArgb(128, Colors.Fore) : Colors.ForeOf(e.Item, IsHighlighted(e.Item));
         using var attributes = new ImageAttributes();
         attributes.SetColorMatrix(new ColorMatrix(new[]
         {
@@ -154,7 +168,7 @@ internal class TwToolStripRenderer : ToolStripRenderer
 
         var state = e.Graphics.Save();
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        TwPainter.FillRounded(e.Graphics, bounds, Colors.ItemRadius, Colors.ItemHoverBack);
+        TwPainter.FillRounded(e.Graphics, bounds, Colors.ItemRadius, Colors.HoverBackOf(item));
         e.Graphics.Restore(state);
     }
 
@@ -272,6 +286,9 @@ internal class ToolStripApplier : WinFormsApplier
         && a.Accent.ToArgb() == b.Accent.ToArgb()
         && a.InputBack.ToArgb() == b.InputBack.ToArgb()
         && a.BottomBorder?.ToArgb() == b.BottomBorder?.ToArgb()
+        && a.TopFore?.ToArgb() == b.TopFore?.ToArgb()
+        && a.TopHoverBack?.ToArgb() == b.TopHoverBack?.ToArgb()
+        && a.TopHoverFore?.ToArgb() == b.TopHoverFore?.ToArgb()
         && a.ItemRadius == b.ItemRadius
         && a.ItemHeight == b.ItemHeight
         && SameSides(a.ItemPadding, b.ItemPadding);
@@ -294,6 +311,9 @@ internal class ToolStripApplier : WinFormsApplier
         var menu = parsed.ResolvePart("menu", state);
         var item = parsed.ResolvePart("item", state);
         var itemHover = parsed.ResolvePart("item", state | TwState.Hover);
+        // top: şeridin kendi (üst düzey) öğeleri; açılan menünün öğeleri item: renklerinde kalır.
+        var topItem = parsed.ResolvePart("top", state);
+        var topHover = parsed.ResolvePart("top", state | TwState.Hover);
 
         var colors = new TwMenuColors { State = state };
         if (style.BackColor is Color back) colors.Back = back;
@@ -313,6 +333,9 @@ internal class ToolStripApplier : WinFormsApplier
         }
         if (itemHover.BackColor is Color hoverBack) colors.ItemHoverBack = hoverBack;
         colors.ItemHoverFore = itemHover.ForeColor ?? colors.Fore;
+        colors.TopFore = topItem.ForeColor;
+        colors.TopHoverBack = topHover.BackColor;
+        colors.TopHoverFore = topHover.ForeColor;
         if (darkStrip && menu.BorderColor is Color darkMenuBorder) colors.MenuBorder = darkMenuBorder;
         if (style.DivideColor is Color divide) colors.Separator = divide;
         if (style.AccentColor is Color accent) colors.Accent = accent;

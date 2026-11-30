@@ -35,7 +35,7 @@ public class WinFormsApplier : IStyleApplier
         ApplyColors(control, back, fore, original, applied, timing.Animates(TwTransitionProperty.Colors) ? timing : TwTiming.None, context.DesignMode);
         // RTF olarak yüklenen metnin "otomatik" rengi ForeColor yerine sistem yazı rengiyle çizilir (bkz. TwRichTextColor).
         if (!context.DesignMode && control is RichTextBox rich) TwRichTextColor.Update(rich, fore.HasValue);
-        ApplyFont(control, style, original, applied, context.Theme);
+        ApplyFont(control, style, original, applied, context.Theme, context.DesignMode);
         ApplySpacing(control, style, original, applied, context.Scale);
         if (!context.DesignMode) WatchSpacing(control, applied);
         ApplySize(control, style, context.Scale);
@@ -654,18 +654,49 @@ public class WinFormsApplier : IStyleApplier
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Control, object> FontRescaleWarned =
         new System.Runtime.CompilerServices.ConditionalWeakTable<Control, object>();
 
-    // WinForms scales an AutoScaleMode.Font container and all its children to the new font: the Designer's sizes change and
-    // a ListBox with IntegralHeight snaps to another height. Font classes on such a container are worth a warning (once).
+    // In the Designer the font is still given the WinForms way (the AutoScaleDimensions written to Designer.cs must stay the
+    // form's own), so an AutoScaleMode.Font container rescales there: worth a warning (once).
     private static void WarnFontRescales(Control control)
     {
         if (control is not ContainerControl { AutoScaleMode: AutoScaleMode.Font } || FontRescaleWarned.TryGetValue(control, out _)) return;
         FontRescaleWarned.Add(control, new object());
         System.Diagnostics.Trace.TraceWarning(
-            $"FormWind: font classes on '{control.Name}' ({control.GetType().Name}, AutoScaleMode.Font) make WinForms rescale it and its "
+            $"FormWind: font classes on '{control.Name}' ({control.GetType().Name}, AutoScaleMode.Font) make the Designer rescale it and its "
             + "children. Use AutoScaleMode.Dpi, or give the font classes to the children instead.");
     }
 
-    private static void ApplyFont(Control control, TwStyle style, TwOriginal original, Applied applied, TwTheme theme)
+    /// <summary>
+    /// Sets the font of an AutoScaleMode.Font container without WinForms scaling it and its children to the new font (the
+    /// Designer's sizes changed and layout classes had to be turned off). A DPI scaling still pending keeps its factor.
+    /// </summary>
+    internal static void SetFontKeepingScale(ContainerControl container, Font? font)
+    {
+        var saved = container.AutoScaleDimensions;
+        var before = container.CurrentAutoScaleDimensions;
+        container.AutoScaleMode = AutoScaleMode.None;
+        if (font is null) container.ResetFont();
+        else container.Font = font;
+        container.AutoScaleMode = AutoScaleMode.Font;
+        if (saved.IsEmpty || before.IsEmpty) return;
+        var after = container.CurrentAutoScaleDimensions;
+        // Bekleyen ölçek (before / saved) korunur: yeni boyutlar after / (before / saved).
+        container.AutoScaleDimensions = new SizeF(after.Width * saved.Width / before.Width, after.Height * saved.Height / before.Height);
+    }
+
+    // font null = ResetFont (the inherited font).
+    private static void SetFont(Control control, Font? font, bool designMode)
+    {
+        if (!designMode && control is ContainerControl { AutoScaleMode: AutoScaleMode.Font } container)
+        {
+            SetFontKeepingScale(container, font);
+            return;
+        }
+        if (designMode) WarnFontRescales(control);
+        if (font is null) control.ResetFont();
+        else control.Font = font;
+    }
+
+    private static void ApplyFont(Control control, TwStyle style, TwOriginal original, Applied applied, TwTheme theme, bool designMode)
     {
         if (style.HasFont)
         {
@@ -676,17 +707,13 @@ public class WinFormsApplier : IStyleApplier
             var baseFont = original.Font is Font own ? ScaleFont(own, TwDpi.DeviceDpi(control) / (float)original.FontDpi)
                 : control.Parent?.Font ?? ScaleFont(Control.DefaultFont, TwDpi.FontScale(control));
             var font = TwFonts.Create(style, baseFont, theme, TwDpi.FontScale(control));
-            if (!control.Font.Equals(font))
-            {
-                WarnFontRescales(control);
-                control.Font = font;
-            }
+            if (!control.Font.Equals(font)) SetFont(control, font, designMode);
             applied.Font = true;
         }
         else if (applied.Font)
         {
-            if (original.Font is Font restore) control.Font = ScaleFont(restore, TwDpi.DeviceDpi(control) / (float)original.FontDpi);
-            else control.ResetFont();
+            if (original.Font is Font restore) SetFont(control, ScaleFont(restore, TwDpi.DeviceDpi(control) / (float)original.FontDpi), designMode);
+            else SetFont(control, null, designMode);
             applied.Font = false;
         }
     }
@@ -942,6 +969,9 @@ public class WinFormsApplier : IStyleApplier
         {
             // BorderStyle değişimi handle'ı yeniden oluşturur; yeniden oluşturma sürerken ertelenir (bkz. TwBinding.Refresh).
             bool canRecreate = !textBox.RecreatingHandle;
+            // frame-inside: çerçeve ebeveyne değil kutunun kendi kenar alanına çizilir (Designer'da dışarıda kalır: AutoSize
+            // ve yükseklik değişimi Designer.cs'e yazılırdı).
+            bool inside = chrome.HasBorder && style.FrameInside == true && !context.DesignMode;
             if (chrome.HasBorder)
             {
                 if (canRecreate)
@@ -949,13 +979,15 @@ public class WinFormsApplier : IStyleApplier
                     applied.NativeBorder ??= textBox.BorderStyle;
                     if (textBox.BorderStyle != BorderStyle.None) textBox.BorderStyle = BorderStyle.None;
                 }
-                outset = outset.WithFrame(chrome, FrameGap * context.Scale);
+                if (inside) TwInsideFrame.Attach(textBox, chrome, FrameGap * context.Scale);
+                else outset = outset.WithFrame(chrome, FrameGap * context.Scale);
             }
             else if (applied.NativeBorder is BorderStyle restore && canRecreate)
             {
                 textBox.BorderStyle = restore;
                 applied.NativeBorder = null;
             }
+            if (!inside) TwInsideFrame.Detach(textBox);
         }
 
         // DropDownList ComboBox'ın kapalı kutusu tümüyle FormWind tarafından çizilir (kenarlık, köşe, ok). Koyu bir zemin de

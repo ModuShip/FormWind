@@ -109,6 +109,7 @@ internal static class TwClassMerge
             case "italic": case "not-italic": return ("italic", 0);
             case "underline": case "no-underline": return ("underline", 0);
             case "hidden": case "visible": return ("visibility", 0);
+            case "frame-inside": case "frame-outside": return ("frame-place", 0);
             case "block": case "flex": case "grid": return ("display", 0);
             case "flex-row": case "flex-col": return ("flex-direction", 0);
             case "flex-wrap": case "flex-nowrap": return ("flex-wrap", 0);

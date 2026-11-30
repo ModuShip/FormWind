@@ -115,8 +115,9 @@ public static class TwContrast
         if (strip.Renderer is TwToolStripRenderer renderer)
         {
             var colors = renderer.Colors;
-            Check(issues, strip, "strip", colors.Fore, colors.Back, required);
-            Check(issues, strip, "item:hover", colors.ItemHoverFore, Composite(colors.ItemHoverBack, colors.Back), required);
+            Check(issues, strip, "strip", colors.TopFore ?? colors.Fore, colors.Back, required);
+            Check(issues, strip, colors.TopHoverBack.HasValue || colors.TopHoverFore.HasValue ? "top:hover" : "item:hover",
+                colors.TopHoverFore ?? colors.ItemHoverFore, Composite(colors.TopHoverBack ?? colors.ItemHoverBack, colors.Back), required);
             Check(issues, strip, "menu", colors.Fore, colors.MenuBack, required);
             Check(issues, strip, "menu item:hover", colors.ItemHoverFore, Composite(colors.ItemHoverBack, colors.MenuBack), required);
             return;

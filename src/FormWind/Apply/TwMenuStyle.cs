@@ -16,6 +16,8 @@ public sealed class TwMenuStyle
         Border = colors.MenuBorder;
         ItemHoverBack = colors.ItemHoverBack;
         ItemHoverFore = colors.ItemHoverFore;
+        TopItemHoverBack = colors.TopHoverBack ?? colors.ItemHoverBack;
+        TopItemHoverFore = colors.TopHoverFore ?? colors.ItemHoverFore;
         Separator = colors.Separator;
         Accent = colors.Accent;
         ItemHeight = colors.ItemHeight;
@@ -35,6 +37,12 @@ public sealed class TwMenuStyle
 
     /// <summary>Text color of the item under the mouse or keyboard selection.</summary>
     public Color ItemHoverFore { get; }
+
+    /// <summary>Background of the strip's own (top-level) item under the mouse (<c>top:hover:bg-*</c>, else <see cref="ItemHoverBack"/>).</summary>
+    public Color TopItemHoverBack { get; }
+
+    /// <summary>Text color of the strip's own item under the mouse (<c>top:hover:text-*</c>, else <see cref="ItemHoverFore"/>).</summary>
+    public Color TopItemHoverFore { get; }
 
     /// <summary>Color of separators.</summary>
     public Color Separator { get; }

@@ -173,9 +173,11 @@ internal class DataGridViewApplier : WinFormsApplier
         Assign(grid.ColumnHeadersDefaultCellStyle, headerStyle, v => grid.ColumnHeadersDefaultCellStyle = v);
 
         var headerBorder = header.BorderWidth == 0 ? DataGridViewHeaderBorderStyle.None
+            : original.ApplicationColumnHeadersBorderStyle is DataGridViewHeaderBorderStyle chosen ? chosen
             : styled ? DataGridViewHeaderBorderStyle.Single
             : original.ColumnHeadersBorderStyle;
         if (grid.ColumnHeadersBorderStyle != headerBorder) grid.ColumnHeadersBorderStyle = headerBorder;
+        original.AppliedColumnHeadersBorderStyle = headerBorder;
 
         if (header.Height is { IsPixels: true } height)
         {
@@ -229,6 +231,7 @@ internal class DataGridViewApplier : WinFormsApplier
     {
         var visible = rowHeader.Hidden is bool hidden ? !hidden : original.RowHeadersVisible;
         if (grid.RowHeadersVisible != visible) grid.RowHeadersVisible = visible;
+        original.AppliedRowHeadersVisible = visible;
 
         var style = BuildCellStyle(original.Current(grid, nameof(GridOriginal.RowHeadersDefaultCellStyle), original.RowHeadersDefaultCellStyle), rowHeader, grid.Font, scale, theme, TwDpi.FontScale(grid), TwDpi.DeviceDpi(grid) / (float)original.Dpi);
         Assign(grid.RowHeadersDefaultCellStyle, style, v => grid.RowHeadersDefaultCellStyle = v);
@@ -312,16 +315,30 @@ internal class DataGridViewApplier : WinFormsApplier
         public BorderStyle? AppliedBorderStyle;
         public Color? AppliedGridColor;
         public DataGridViewCellBorderStyle? AppliedCellBorderStyle;
+        public DataGridViewHeaderBorderStyle? AppliedColumnHeadersBorderStyle;
+        public bool? AppliedRowHeadersVisible;
 
         /// <summary>
-        /// Takes the frame and lines the application set after the classes as the values to keep: they were put back on
-        /// every refresh (focus leaving the grid, a theme change), so a grid made flat in code got its lines back.
+        /// The header border the application chose in code after the classes; it wins over the one the header colors pick
+        /// (<c>Single</c>), which would otherwise draw the headers boxed again on every refresh.
+        /// </summary>
+        public DataGridViewHeaderBorderStyle? ApplicationColumnHeadersBorderStyle;
+
+        /// <summary>
+        /// Takes the frame, lines and headers the application set after the classes as the values to keep: they were put
+        /// back on every refresh (focus leaving the grid, a theme change), so a grid made flat in code got its lines back.
         /// </summary>
         public void AdoptApplicationChanges(DataGridView grid)
         {
             if (AppliedBorderStyle is BorderStyle border && grid.BorderStyle != border) BorderStyle = grid.BorderStyle;
             if (AppliedGridColor is Color color && grid.GridColor.ToArgb() != color.ToArgb()) GridColor = grid.GridColor;
             if (AppliedCellBorderStyle is DataGridViewCellBorderStyle cells && grid.CellBorderStyle != cells) CellBorderStyle = grid.CellBorderStyle;
+            if (AppliedColumnHeadersBorderStyle is DataGridViewHeaderBorderStyle headers && grid.ColumnHeadersBorderStyle != headers)
+            {
+                ColumnHeadersBorderStyle = grid.ColumnHeadersBorderStyle;
+                ApplicationColumnHeadersBorderStyle = grid.ColumnHeadersBorderStyle;
+            }
+            if (AppliedRowHeadersVisible is bool rowHeaders && grid.RowHeadersVisible != rowHeaders) RowHeadersVisible = grid.RowHeadersVisible;
         }
 
         public bool EnableHeadersVisualStyles;

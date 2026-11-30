@@ -233,18 +233,17 @@ public class FeedbackUsageReportTests
         Assert.Equal(Color.White.ToArgb(), TextColorOf(strip.Renderer, plain).ToArgb());
     });
 
-    // ---- 7: font classes on an AutoScaleMode.Font form are reported ----
+    // ---- 7: font classes on an AutoScaleMode.Font form no longer rescale it at run time (LabKam report), so no warning ----
 
     [Fact]
-    public void Font_classes_on_an_autoscale_font_form_write_a_warning() => Sta.Run(() =>
+    public void Font_classes_on_an_autoscale_font_form_write_no_warning_at_run_time() => Sta.Run(() =>
     {
         using var trace = new CapturedTrace();
         using var provider = new TailwindProvider();
         using var form = new Form { AutoScaleMode = AutoScaleMode.Font, Name = "MainForm" };
         provider.SetClasses(form, "font-semibold");
 
-        Assert.Contains("AutoScaleMode.Font", trace.Text);
-        Assert.Contains("MainForm", trace.Text);
+        Assert.DoesNotContain("AutoScaleMode.Font", trace.Text);
     });
 
     // ---- 8: PreserveLayout keeps the Designer's bounds ----

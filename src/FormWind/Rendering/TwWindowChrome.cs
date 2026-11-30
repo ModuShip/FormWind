@@ -73,6 +73,14 @@ public sealed class TwWindowChrome
         set => _resizeBorder = Math.Max(0, value);
     }
 
+    /// <summary>
+    /// Whether removing (or giving back) the title bar keeps the form's <see cref="Control.ClientSize"/>, the size the
+    /// Designer laid out, by making the window smaller (or larger) by the title bar's height; this also raises the form's
+    /// <see cref="Control.Resize"/>. Default <c>true</c>; with <c>false</c> the window keeps its size and the content
+    /// takes the title bar's place.
+    /// </summary>
+    public bool KeepClientSize { get; set; } = true;
+
     /// <summary>Whether empty areas of the form itself move the window (default <c>true</c>).</summary>
     public bool DragFromForm { get; set; } = true;
 
@@ -116,8 +124,21 @@ public sealed class TwWindowChrome
     private void RefreshFrame()
     {
         if (!Form.IsHandleCreated) return;
+        var client = Form.ClientSize;
         // Çerçeve yeniden hesaplanır: WM_NCCALCSIZE başlığı kaldırır (ya da geri verir).
         SetWindowPos(Form.Handle, IntPtr.Zero, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoZOrder | SwpNoActivate | SwpFrameChanged);
+        if (KeepClientSize && HasFrame && Form.WindowState == FormWindowState.Normal) RestoreClientSize(client);
+    }
+
+    // Pencere boyutu aynı kalınca başlığın yeri istemci alanına eklenir (%100'de 31 px) ve yalnızca istemci boyutu
+    // değiştiği için Resize gelmez. Pencere fark kadar küçültülür: Designer'ın ClientSize'ı korunur, Resize de gelir.
+    // Form.ClientSize atanamaz: WinForms pencere boyutunu başlıklı stille (AdjustWindowRectEx) hesaplar.
+    private void RestoreClientSize(Size client)
+    {
+        var now = Form.ClientSize;
+        if (now == client) return;
+        var size = Form.Size;
+        Form.Size = new Size(size.Width - (now.Width - client.Width), size.Height - (now.Height - client.Height));
     }
 
     // Formun altındaki tüm denetimler izlenir: üst kenardaki boyutlandırma şeridi ve sürükleme yüzeyleri onların üstünde de çalışsın.

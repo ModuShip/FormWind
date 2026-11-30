@@ -347,24 +347,3 @@ internal sealed class TwSheetBackdrop : Form
         base.Dispose(disposing);
     }
 }
-
-/// <summary>Windows 11 rounded corners for a frameless window.</summary>
-internal static class TwNativeCorners
-{
-    public static void Round(Form form)
-    {
-        if (!form.IsHandleCreated) return;
-        try
-        {
-            int round = 2; // DWMWCP_ROUND
-            DwmSetWindowAttribute(form.Handle, 33, ref round, sizeof(int));
-        }
-        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
-        {
-            // Eski Windows: köşeler düz kalır.
-        }
-    }
-
-    [DllImport("dwmapi.dll")]
-    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
-}

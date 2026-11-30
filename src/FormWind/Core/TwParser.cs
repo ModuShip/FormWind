@@ -183,7 +183,7 @@ internal static class TwParser
     {
         "header", "cell", "alt", "selected", "row", "row-header", // DataGridView
         "match", "group", "footer",                               // DataGridView: arama eşleşmesi, grup başlığı, alt toplam
-        "item", "menu",                                            // ToolStrip / MenuStrip / TwSelect
+        "item", "menu", "top",                                     // ToolStrip / MenuStrip / TwSelect (top: şeridin kendi öğeleri)
         "caption",                                                 // Form başlık çubuğu
         "placeholder",                                             // TwTextBox
         "label", "hint", "error",                                  // TwField
@@ -517,6 +517,8 @@ internal static class TwParser
             case "animate-none": style.Animation = TwAnimation.None; return true;
 
             case "truncate": style.Truncate = true; style.NoWrap = true; return true;
+            case "frame-inside": style.FrameInside = true; return true;
+            case "frame-outside": style.FrameInside = false; return true;
             case "backdrop-mica": style.Backdrop = TwBackdrop.Mica; return true;
             case "backdrop-acrylic": style.Backdrop = TwBackdrop.Acrylic; return true;
             case "backdrop-tabbed": style.Backdrop = TwBackdrop.Tabbed; return true;
