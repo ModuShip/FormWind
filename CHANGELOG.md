@@ -18,8 +18,25 @@ All notable changes to FormWind are documented in this file. The format follows
 - `TwNativeCorners` is public: `Round(form)` / `Set(form, TwCornerPreference)` give a frameless window Windows 11's
   rounded corners without a P/Invoke of your own.
 - `TwWindowChrome.KeepClientSize` (default `true`).
+- `TwChipStrip.WheelMode`: `Always` (as before) or `ShiftOrHorizontal`, where the plain wheel goes on to the page and only
+  Shift + wheel and the tilt wheel scroll the strip, so a strip in the middle of a long page does not catch the page's
+  wheel. Shift + wheel and the tilt wheel now scroll the strip in both modes.
+- `TwChipStrip.DragToScroll`: dragging the chips or the strip sideways scrolls it; past 4 px the chip under the press is
+  not clicked, a shorter move still clicks it. An overflowing strip shows ↔ on its background.
+- `TwGrid.SetCellLock(grid, (row, column) => …)` / `GetCellLock`: locks single cells like `SetRowLock` locks rows (plain
+  text, the list does not open, editing is cancelled) while the rest of the row stays editable.
+- `TwGrid.IsRowLocked(grid, row)` and `TwGrid.IsCellLocked(grid, row, column)`: the lock rule for a grid that draws some
+  cells itself (`CellPainting`); `IsCellLocked` combines the row lock, the cell lock and `TwSelectColumn.LockedFor`.
+- `TwAutoTheme.PreserveLayout`: every form styled from then on gets `TailwindProvider.PreserveLayout`.
 
 ### Changed
+
+- `TwAutoTheme.FormAttached` is raised before the form's automatic classes are applied (it was raised just after), so a
+  handler can set `e.Provider.PreserveLayout` for one form. Classes given with `e.Provider.SetClasses` still win and
+  `e.Provider.AutoStyle = false` still leaves the form out. A handler that sets control properties directly now sees the
+  controls before they are styled.
+- A `TwInfoTip` card (any card opened by `TwPopover.ShowOnHover`) closes at once when the pointer rests on another hover
+  anchor, so the next card opens 300 ms after the pointer reached its icon instead of after about 600 ms.
 
 - **Breaking:** `TwWindowChrome` keeps the form's `ClientSize` when it removes (or gives back) the title bar: the window
   gets smaller by the caption's height instead of the content growing by it (31 px at 100 %), and the form gets its
@@ -36,6 +53,11 @@ All notable changes to FormWind are documented in this file. The format follows
   `header:border-0` and `row-header:hidden` / `visible` still win.
 - `TwWindowChrome`: a form that laid itself out in `Resize` opened empty, because removing the caption only grew the
   client area and raised no `Resize`.
+- The wheel over a `TwChipStrip`'s background (between or beside the chips) scrolled the strip and the `AutoScroll` page
+  around it. The wheel now moves the strip, or the page when the strip cannot move (at either end), the same way over a
+  chip and over the strip; a chip at the strip's end no longer kept the wheel from the page.
+- `TailwindProvider.PreserveLayout` left the padding and heights inside components (`btn`, `input`, the automatic classes
+  of `AutoStyle`) in place; it now leaves out the layout classes after the components are opened.
 
 ## [0.1.10-preview.4] - 2026-11-26
 

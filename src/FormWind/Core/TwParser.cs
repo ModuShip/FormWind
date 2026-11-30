@@ -126,6 +126,9 @@ internal static class TwParser
     // yer kalır; sonra gelen kazandığından sonuç değişmez): kendini birden çok kez içeren bileşen ("a": "a a a …") açılımı
     // üstel büyütüp ayrıştırmayı saniyelerce kilitliyordu. Açılmakta olan bir bileşene yeniden başvuru açılmaz (döngü); o
     // ad tanınmayan class olarak kalır.
+    /// <summary>The classes with the theme's components opened (<c>btn</c> → <c>px-4 py-2 …</c>), as a class string.</summary>
+    internal static string ExpandComponents(string? classes, TwTheme theme) => string.Join(" ", Expand(classes, theme));
+
     private static List<string> Expand(string? classes, TwTheme theme)
     {
         var result = new List<string>();

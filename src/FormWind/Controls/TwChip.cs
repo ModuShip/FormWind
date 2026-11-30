@@ -325,6 +325,14 @@ public class TwChip : Control, ITwChrome, ITwCheckable
         base.OnMouseDown(e);
     }
 
+    // Fare bırakılmadan yakalama giderse (şerit sürüklemeye başladı, modal pencere) ✕ basışı unutulur; yoksa sonraki
+    // klavye tıklaması (Space) çipi silerdi. Olağan bırakmada yakalama Click'ten sonra bırakılır.
+    protected override void OnMouseCaptureChanged(EventArgs e)
+    {
+        base.OnMouseCaptureChanged(e);
+        if (!Capture) _pressedRemove = false;
+    }
+
     // ✕'e tıklama çipin Click'ini tetiklemez, yalnızca RemoveClick'i.
     protected override void OnClick(EventArgs e)
     {

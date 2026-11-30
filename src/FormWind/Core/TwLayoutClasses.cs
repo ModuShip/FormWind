@@ -32,6 +32,12 @@ internal static class TwLayoutClasses
         return string.Join(" ", kept);
     }
 
+    /// <summary>
+    /// The classes without the layout classes, the theme's components opened first: a component such as <c>btn</c> or
+    /// <c>input</c> (also given by <see cref="TailwindProvider.AutoStyle"/>) carries padding and heights of its own.
+    /// </summary>
+    public static string Strip(string? classes, TwTheme theme) => Strip(TwParser.ExpandComponents(classes, theme));
+
     /// <summary>Whether the class sets a size, spacing, layout or font size.</summary>
     public static bool IsLayout(string token)
     {

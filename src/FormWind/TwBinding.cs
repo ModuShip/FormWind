@@ -106,7 +106,7 @@ internal sealed class TwBinding
 
     public void Reparse(TwTheme theme)
     {
-        _parsed = theme.Parse(_owner.PreserveLayout ? TwLayoutClasses.Strip(Classes) : Classes);
+        _parsed = theme.Parse(_owner.PreserveLayout ? TwLayoutClasses.Strip(Classes, theme) : Classes);
         if (_parsed.Unknown.Count > 0) _owner.ReportUnknown(_control, _parsed);
         // Bilinmeyen ikon adı hiçbir şey çizmez; sessiz kalmasın diye StyleError'a bildirilir.
         if (TwIcons.UnknownIconOf(_control, theme) is string icon)

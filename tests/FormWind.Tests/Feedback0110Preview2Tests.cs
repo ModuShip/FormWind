@@ -237,14 +237,14 @@ public class Feedback0110Preview2Tests
         cardA.HoverTick(insideA, t0.AddMilliseconds(320));
         Assert.True(cardA.IsOpenFromHover);
 
-        // The pointer moves onto B while A's card is open: B never gets MouseEnter (swallowed), A closes after its delay.
+        // The pointer moves onto B while A's card is open: B never gets MouseEnter (swallowed). A closes at once since the
+        // pointer rests on another hover anchor (0.1.10-preview.5; it used to wait for its close delay first).
         cardA.HoverTick(insideB, t0.AddMilliseconds(400));
-        cardA.HoverTick(insideB, t0.AddMilliseconds(710));
         Assert.False(cardA.IsOpen);
 
-        cardB.HoverTick(insideB, t0.AddMilliseconds(800));
+        cardB.HoverTick(insideB, t0.AddMilliseconds(650));
         Assert.False(cardB.IsOpen);                                                    // the delay counts from A's close
-        cardB.HoverTick(insideB, t0.AddMilliseconds(1020));
+        cardB.HoverTick(insideB, t0.AddMilliseconds(710));
         Assert.True(cardB.IsOpenFromHover);
         cardB.Close();
     });

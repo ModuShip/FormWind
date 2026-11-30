@@ -146,10 +146,25 @@ public static class TwAutoTheme
     public static Func<Form, bool>? Filter { get; set; }
 
     /// <summary>
-    /// A form got its provider, before it appears. Give single controls their own classes here
-    /// (<c>e.Provider.SetClasses(…)</c>); controls without classes keep the automatic ones.
+    /// A form got its provider, before it appears and before its automatic classes are applied (the provider's
+    /// <see cref="TailwindProvider.AutoStyle"/> is turned on right after the handlers return). Give single controls their own
+    /// classes here (<c>e.Provider.SetClasses(…)</c>); controls without classes keep the automatic ones. Settings that must
+    /// come before the classes, such as <see cref="TailwindProvider.PreserveLayout"/> for one form, are set here too.
     /// </summary>
     public static event EventHandler<TwAutoThemeEventArgs>? FormAttached;
+
+    private static volatile bool _preserveLayout;
+
+    /// <summary>
+    /// Gives every form styled from now on <see cref="TailwindProvider.PreserveLayout"/>: the bounds, spacing and font sizes
+    /// laid out in the Designer stay, while colors, borders, corners and fonts apply. Forms already styled keep their setting.
+    /// For single forms, set <c>e.Provider.PreserveLayout</c> in <see cref="FormAttached"/> instead.
+    /// </summary>
+    public static bool PreserveLayout
+    {
+        get => _preserveLayout;
+        set => _preserveLayout = value;
+    }
 
     /// <summary>The provider <see cref="TwAutoTheme"/> gave <paramref name="form"/>; <c>null</c> if it has none.</summary>
     public static TailwindProvider? GetProvider(Form form)
@@ -195,16 +210,27 @@ public static class TwAutoTheme
         if (form.IsDisposed || !form.TopLevel || form.IsMdiChild || HasOwnProvider(form)) return;
         if (Filter is { } filter && !filter(form)) return;
 
-        var provider = new TailwindProvider { DarkMode = dark };
+        var provider = new TailwindProvider { DarkMode = dark, PreserveLayout = _preserveLayout };
         lock (Gate) Providers[form] = provider;
         form.Disposed += (_, _) =>
         {
             lock (Gate) Providers.Remove(form);
             provider.Dispose();
         };
-        provider.ContainerControl = form;
-        provider.AutoStyle = true;
-        FormAttached?.Invoke(null, new TwAutoThemeEventArgs(form, provider));
+        // Olay sınıflardan önce: PreserveLayout gibi ayarlar ancak sınıflar uygulanmadan verilirse işe yarar. Başlatma
+        // kipinde AutoStyle açık görünür ama uygulanmaz; işleyicinin kapattığı AutoStyle kapalı kalır, sınıflar EndInit'te
+        // bir kez uygulanır (işleyici hata atsa da form stilsiz kalmaz).
+        provider.BeginInit();
+        try
+        {
+            provider.ContainerControl = form;
+            provider.AutoStyle = true;
+            FormAttached?.Invoke(null, new TwAutoThemeEventArgs(form, provider));
+        }
+        finally
+        {
+            provider.EndInit();
+        }
     }
 
     private static void OnFormThread(Form form, Action action)

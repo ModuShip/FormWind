@@ -7,9 +7,23 @@ using System.Windows.Forms.Layout;
 
 namespace FormWind;
 
+/// <summary>Which mouse wheel scrolls a <see cref="TwChipStrip"/>.</summary>
+public enum TwWheelMode
+{
+    /// <summary>The plain wheel, Shift + wheel and the tilt wheel scroll the strip (the plain wheel reaches the page only at the strip's ends).</summary>
+    Always,
+
+    /// <summary>
+    /// Only Shift + wheel and the tilt wheel scroll the strip; the plain wheel goes on to the page, so a pointer passing over
+    /// the strip while the page scrolls does not get stuck on it (like <see cref="TwTabStrip"/>).
+    /// </summary>
+    ShiftOrHorizontal,
+}
+
 /// <summary>
 /// A single row of chips (or any controls, in <c>Controls</c> order, at their preferred size) that scrolls sideways without a
-/// scroll bar: the mouse wheel over the strip or a chip moves it, ← → move it while it has focus, and the ‹ › buttons appear
+/// scroll bar: the mouse wheel over the strip or a chip moves it (see <see cref="WheelMode"/>; at either end the wheel goes on
+/// to the page), Shift + wheel and the tilt wheel too, dragging moves it with <see cref="DragToScroll"/>, ← → move it while it has focus, and the ‹ › buttons appear
 /// at the ends only while chips are hidden there. Styled like a <see cref="TwPanel"/>; <see cref="PreviousButton"/> and
 /// <see cref="NextButton"/> take their own classes. With <c>AutoSize</c> the strip is as wide as its chips (within
 /// <c>MaximumSize</c>, past which it scrolls) and as tall as the tallest; hidden chips take no room, and a chip whose size
@@ -135,6 +149,17 @@ public class TwChipStrip : TwPanel
         }
     }
 
+    /// <summary>Which wheel scrolls the strip; default <see cref="TwWheelMode.Always"/>.</summary>
+    [Category("Behavior"), DefaultValue(TwWheelMode.Always)]
+    public TwWheelMode WheelMode { get; set; } = TwWheelMode.Always;
+
+    /// <summary>
+    /// Dragging the chips or the strip sideways scrolls it: once the pointer has moved 4 px with the left button down the
+    /// strip follows it and the chip under the press is not clicked; a shorter move is still a click.
+    /// </summary>
+    [Category("Behavior"), DefaultValue(false)]
+    public bool DragToScroll { get; set; }
+
     /// <summary>The ‹ button (square, as tall as the chip row unless it is given <c>AutoSize</c>); style it with classes.</summary>
     [Browsable(false)]
     public TwButton PreviousButton => _previousButton;
@@ -255,14 +280,29 @@ public class TwChipStrip : TwPanel
     protected override void OnControlAdded(ControlEventArgs e)
     {
         base.OnControlAdded(e);
-        if (e.Control is { } chip && !IsStripChrome(chip)) chip.MouseWheel += OnChipWheel;
+        if (e.Control is { } chip && !IsStripChrome(chip))
+        {
+            chip.MouseWheel += OnChipWheel;
+            chip.MouseDown += OnChipMouseDown;
+            chip.MouseMove += OnChipMouseMove;
+            chip.MouseUp += OnChipMouseUp;
+            chip.MouseCaptureChanged += OnChipCaptureChanged;
+        }
         PerformLayout();
     }
 
     protected override void OnControlRemoved(ControlEventArgs e)
     {
         base.OnControlRemoved(e);
-        if (e.Control is { } chip) chip.MouseWheel -= OnChipWheel;
+        if (e.Control is { } chip)
+        {
+            chip.MouseWheel -= OnChipWheel;
+            chip.MouseDown -= OnChipMouseDown;
+            chip.MouseMove -= OnChipMouseMove;
+            chip.MouseUp -= OnChipMouseUp;
+            chip.MouseCaptureChanged -= OnChipCaptureChanged;
+            if (!_dragging) CancelDragPress();
+        }
         if (e.Control == _previousButton || e.Control == _nextButton || _scrollFade && e.Control is TwScrollFade) QueueRestoreButtons();
         PerformLayout();
     }
@@ -315,25 +355,175 @@ public class TwChipStrip : TwPanel
         }
     }
 
-    // Tekerlek çipin üstündeyken de şeridi kaydırır; dikey tekerlek yatay kaydırmaya çevrilir.
-    // Çipin işlemediği tekerlek mesajı üst pencereye de gider: işlendi sayılmazsa şerit iki kez kayar.
+    // Tek kural, çipte de şeritte de: tekerlek şeridi kaydırdıysa ileti tüketilir; kaydıramadıysa (uçta, taşma yok ya da
+    // ShiftOrHorizontal'da düz tekerlek) DefWindowProc onu üst pencereye kabartır ve sayfa kayar. Çipin bıraktığı ileti
+    // şeride kabarır; orada aynı kural yeniden uygulanır (kaydırma ikinci kez olmaz, çünkü ilk seferde olmamıştır).
     private void OnChipWheel(object? sender, MouseEventArgs e)
     {
-        Wheel(e.Delta);
-        if (e is HandledMouseEventArgs handled) handled.Handled = true;
+        if (WheelMode == TwWheelMode.Always && Wheel(e.Delta) && e is HandledMouseEventArgs handled) handled.Handled = true;
     }
 
     protected override void OnMouseWheel(MouseEventArgs e)
     {
         base.OnMouseWheel(e);
-        Wheel(e.Delta);
+        if (e is HandledMouseEventArgs { Handled: true }) return;
+        if (WheelMode == TwWheelMode.Always && Wheel(e.Delta) && e is HandledMouseEventArgs handled) handled.Handled = true;
     }
 
-    private void Wheel(int delta)
+    // Dikey tekerlek yatay kaydırmaya çevrilir; şerit kaydıysa true.
+    private bool Wheel(int delta)
     {
-        if (MaxScrollOffset == 0 || delta == 0) return;
+        if (MaxScrollOffset == 0 || delta == 0) return false;
+        int before = _offset;
         ScrollBy(-Math.Sign(delta) * Scale(WheelStep) * Math.Max(1, Math.Abs(delta) / 120));
+        return _offset != before;
     }
+
+    // Yatay tekerlekte pozitif delta sona doğrudur.
+    private bool TiltWheel(int delta)
+    {
+        if (MaxScrollOffset == 0 || delta == 0) return false;
+        int before = _offset;
+        ScrollBy(Math.Sign(delta) * Scale(WheelStep) * Math.Max(1, Math.Abs(delta) / 120));
+        return _offset != before;
+    }
+
+    private const int WM_MOUSEWHEEL = 0x020A;
+    private const int WM_MOUSEHWHEEL = 0x020E;
+    private const int MK_SHIFT = 0x0004;
+
+    // Shift + tekerlek ve yatay tekerlek her modda şeridi kaydırır. Çipler bu iletileri işlemez; kabarıp buraya gelirler.
+    // Shift tuşu iletinin kendisinden okunur (sentetik iletilerde de doğru olsun diye ModifierKeys'e bakılmaz).
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == WM_MOUSEHWHEEL || m.Msg == WM_MOUSEWHEEL && (WheelKeys(m) & MK_SHIFT) != 0)
+        {
+            int delta = WheelDelta(m);
+            bool scrolled = m.Msg == WM_MOUSEHWHEEL ? TiltWheel(delta) : Wheel(delta);
+            if (scrolled)
+            {
+                m.Result = IntPtr.Zero;
+                return;
+            }
+        }
+        base.WndProc(ref m);
+    }
+
+    // ---- Sürükleyerek kaydırma ----
+    // Basış çipte ya da şeridin zemininde başlar; eşik aşılınca şerit fareyi yakalar: çip bırakma iletisini almadığı için
+    // tıklanmaz, sonraki hareketler şeride gelir. Konumlar ekran koordinatıyla tutulur, çünkü çipler kaydıkça yer değiştirir.
+    // Hareketteki düğme bilgisine bakılmaz (WinForms onu ileti yerine fare durumundan okur); basış kendi bayrağıyla izlenir.
+    private const int DragThreshold = 4;
+    private bool _dragPressed;
+    private bool _dragging;
+    private Point _dragStart;
+    private int _dragStartOffset;
+
+    private void OnChipMouseDown(object? sender, MouseEventArgs e)
+    {
+        if (sender is Control chip) BeginDragPress(e.Button, chip.PointToScreen(e.Location));
+    }
+
+    private void OnChipMouseMove(object? sender, MouseEventArgs e)
+    {
+        if (sender is Control chip) DragMove(chip.PointToScreen(e.Location));
+    }
+
+    private void OnChipMouseUp(object? sender, MouseEventArgs e) => EndDrag();
+
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        base.OnMouseDown(e);
+        BeginDragPress(e.Button, PointToScreen(e.Location));
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        DragMove(PointToScreen(e.Location));
+    }
+
+    // WinForms bırakmada önce Click/MouseClick'i, sonra MouseUp'ı tetikler: bastırma işareti burada temizlenebilir.
+    protected override void OnMouseUp(MouseEventArgs e)
+    {
+        base.OnMouseUp(e);
+        EndDrag();
+        _suppressClick = false;
+    }
+
+    protected override void OnMouseCaptureChanged(EventArgs e)
+    {
+        base.OnMouseCaptureChanged(e);
+        if (_dragging && !Capture) EndDrag();
+    }
+
+    private void BeginDragPress(MouseButtons button, Point screen)
+    {
+        _suppressClick = false;
+        _dragPressed = DragToScroll && button == MouseButtons.Left && MaxScrollOffset > 0;
+        _dragging = false;
+        _dragStart = screen;
+        _dragStartOffset = _offset;
+    }
+
+    private void DragMove(Point screen)
+    {
+        if (!_dragPressed) return;
+        int dx = screen.X - _dragStart.X;
+        if (!_dragging)
+        {
+            if (Math.Abs(dx) < Scale(DragThreshold)) return;
+            _dragging = true;
+            _suppressClick = true;
+            Capture = true;
+        }
+        Cursor.Current = Cursors.SizeWE;
+        // Ekran koordinatı: sağdan sola düzende içerik, kendimiz ya da Windows aynalasın, işaretçinin tersine kayar.
+        ScrollOffset = TwRtl.IsRtl(this) ? _dragStartOffset + dx : _dragStartOffset - dx;
+    }
+
+    // Basılı çip, fare bırakılmadan elden çıkarsa (modal pencere, Alt+Tab, çip silindi) basış unutulur: yoksa düğme
+    // bırakılmışken şerit üstünde gezinmek sürükleme sayılırdı.
+    private void OnChipCaptureChanged(object? sender, EventArgs e)
+    {
+        if (_dragPressed && !_dragging && !Capture) CancelDragPress();
+    }
+
+    private void CancelDragPress()
+    {
+        _dragPressed = false;
+        _dragging = false;
+    }
+
+    // Zeminden başlayan sürükleme bırakılınca şeridin Click'i de gelmez.
+    private bool _suppressClick;
+
+    protected override void OnClick(EventArgs e)
+    {
+        if (_suppressClick) return;
+        base.OnClick(e);
+    }
+
+    protected override void OnMouseClick(MouseEventArgs e)
+    {
+        if (_suppressClick) return;
+        base.OnMouseClick(e);
+    }
+
+    private void EndDrag()
+    {
+        bool wasDragging = _dragging;
+        _dragPressed = false;
+        _dragging = false;
+        if (wasDragging && Capture) Capture = false;
+    }
+
+    // Taşan şeritte sürükleme açıkken zemin ↔ imleciyle gösterilir (çipler kendi imlecini korur).
+    protected override Cursor DefaultCursor => DragToScroll && MaxScrollOffset > 0 ? Cursors.SizeWE : base.DefaultCursor;
+
+    private static int WheelKeys(Message m) => (int)((long)m.WParam & 0xFFFF);
+
+    private static int WheelDelta(Message m) => (short)(((long)m.WParam >> 16) & 0xFFFF);
 
     protected override bool IsInputKey(Keys keyData) => keyData is Keys.Left or Keys.Right || base.IsInputKey(keyData);
 

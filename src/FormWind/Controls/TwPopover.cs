@@ -283,6 +283,13 @@ public class TwPopover : Component
         {
             bool inside = anchor.IsHandleCreated && OnScreen(anchor).Contains(mouse) || _dropDown!.Bounds.Contains(mouse);
             if (inside) _outsideSince = DateTime.MinValue;
+            else if (IsOverOtherHoverAnchor(mouse, anchor))
+            {
+                // İmleç kartın dışında başka bir hover çapasında: kapanma gecikmesi beklenmez, öteki kartın gecikmesi
+                // hemen başlar (ikondan ikona geçişte kart, hiç kart açık değilmiş gibi açılır).
+                Close();
+                RearmHoverUnder(mouse, now, this);
+            }
             else if (_outsideSince == DateTime.MinValue) _outsideSince = now;
             else if ((now - _outsideSince).TotalMilliseconds >= HoverCloseDelay)
             {
@@ -295,6 +302,19 @@ public class TwPopover : Component
     }
 
     private static Rectangle OnScreen(Control control) => control.RectangleToScreen(control.ClientRectangle);
+
+    // Bu iş parçacığındaki herhangi bir popover'ın, şu an açık olan çapa dışındaki görünür bir hover çapası imlecin altında mı.
+    private static bool IsOverOtherHoverAnchor(Point mouse, Control current)
+    {
+        if (s_hoverPopovers is not { Count: > 0 } popovers) return false;
+        foreach (var popover in popovers)
+            foreach (var anchor in popover._hoverAnchors.Keys)
+                // Açık kartın çapasını içeren (üst) çapa sayılmaz: imleç ikondan karta giderken onun üstünden geçer.
+                if (anchor != current && !anchor.Contains(current) && !anchor.IsDisposed && anchor.Visible && anchor.IsHandleCreated
+                    && OnScreen(anchor).Contains(mouse))
+                    return true;
+        return false;
+    }
 
     /// <summary>Opens the popover, or closes it when it is open. A click on the anchor that just closed it does not reopen it.</summary>
     public void Toggle(Control anchor) => Toggle(anchor, null);
