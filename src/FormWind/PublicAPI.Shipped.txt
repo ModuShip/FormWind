@@ -3141,3 +3141,47 @@ FormWind.TwButton.WordWrap.get -> bool
 FormWind.TwButton.WordWrap.set -> void
 FormWind.TailwindProvider.PreserveLayout.get -> bool
 FormWind.TailwindProvider.PreserveLayout.set -> void
+FormWind.TwCornerPreference
+FormWind.TwCornerPreference.Default = 0 -> FormWind.TwCornerPreference
+FormWind.TwCornerPreference.Round = 2 -> FormWind.TwCornerPreference
+FormWind.TwCornerPreference.RoundSmall = 3 -> FormWind.TwCornerPreference
+FormWind.TwCornerPreference.Square = 1 -> FormWind.TwCornerPreference
+FormWind.TwMenuStyle.TopItemHoverBack.get -> System.Drawing.Color
+FormWind.TwMenuStyle.TopItemHoverFore.get -> System.Drawing.Color
+FormWind.TwNativeCorners
+FormWind.TwStyle.FrameInside.get -> bool?
+FormWind.TwStyle.FrameInside.set -> void
+FormWind.TwToastForm.MaxTextWidth.get -> int
+FormWind.TwToastForm.MaxTextWidth.set -> void
+FormWind.TwToastForm.MinTextWidth.get -> int
+FormWind.TwToastForm.MinTextWidth.set -> void
+FormWind.TwWindowChrome.KeepClientSize.get -> bool
+FormWind.TwWindowChrome.KeepClientSize.set -> void
+static FormWind.TwNativeCorners.Round(System.Windows.Forms.Form! form) -> bool
+static FormWind.TwNativeCorners.Set(System.Windows.Forms.Form! form, FormWind.TwCornerPreference preference) -> bool
+static FormWind.TwToast.MaxTextWidth.get -> int
+static FormWind.TwToast.MaxTextWidth.set -> void
+static FormWind.TwToast.MinTextWidth.get -> int
+static FormWind.TwToast.MinTextWidth.set -> void
+FormWind.TwChipStrip.DragToScroll.get -> bool
+FormWind.TwChipStrip.DragToScroll.set -> void
+FormWind.TwChipStrip.WheelMode.get -> FormWind.TwWheelMode
+FormWind.TwChipStrip.WheelMode.set -> void
+FormWind.TwWheelMode
+FormWind.TwWheelMode.Always = 0 -> FormWind.TwWheelMode
+FormWind.TwWheelMode.ShiftOrHorizontal = 1 -> FormWind.TwWheelMode
+override FormWind.TwChipStrip.DefaultCursor.get -> System.Windows.Forms.Cursor!
+override FormWind.TwChipStrip.OnMouseCaptureChanged(System.EventArgs! e) -> void
+override FormWind.TwChipStrip.OnMouseDown(System.Windows.Forms.MouseEventArgs! e) -> void
+override FormWind.TwChipStrip.OnMouseMove(System.Windows.Forms.MouseEventArgs! e) -> void
+override FormWind.TwChipStrip.OnMouseUp(System.Windows.Forms.MouseEventArgs! e) -> void
+override FormWind.TwChipStrip.WndProc(ref System.Windows.Forms.Message m) -> void
+static FormWind.TwAutoTheme.PreserveLayout.get -> bool
+static FormWind.TwAutoTheme.PreserveLayout.set -> void
+static FormWind.TwGrid.GetCellLock(System.Windows.Forms.DataGridView! grid) -> System.Func<int, int, bool>?
+static FormWind.TwGrid.IsCellLocked(System.Windows.Forms.DataGridView! grid, int rowIndex, int columnIndex) -> bool
+static FormWind.TwGrid.IsRowLocked(System.Windows.Forms.DataGridView! grid, int rowIndex) -> bool
+static FormWind.TwGrid.SetCellLock(System.Windows.Forms.DataGridView! grid, System.Func<int, int, bool>? locked) -> void
+override FormWind.TwChip.OnMouseCaptureChanged(System.EventArgs! e) -> void
+override FormWind.TwChipStrip.OnClick(System.EventArgs! e) -> void
+override FormWind.TwChipStrip.OnMouseClick(System.Windows.Forms.MouseEventArgs! e) -> void

@@ -5,6 +5,8 @@ All notable changes to FormWind are documented in this file. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-30
+
 ### Added
 
 - `frame-inside` draws a native text box's border and corners in the box's own non-client area instead of on its parent
@@ -31,6 +33,8 @@ All notable changes to FormWind are documented in this file. The format follows
 
 ### Changed
 
+- The first release without a `-preview` suffix: the packages install without `--prerelease`. FormWind stays at 0.x,
+  so minor versions may still contain breaking changes until 1.0 (see CONTRIBUTING.md#versioning).
 - `TwAutoTheme.FormAttached` is raised before the form's automatic classes are applied (it was raised just after), so a
   handler can set `e.Provider.PreserveLayout` for one form. Classes given with `e.Provider.SetClasses` still win and
   `e.Provider.AutoStyle = false` still leaves the form out. A handler that sets control properties directly now sees the
@@ -913,7 +917,8 @@ First public preview.
 - The multi-line `Classes` editor window ("…") is available only in the .NET Framework Designer; in the .NET 8+
   Designer, `Classes` is a drop-down with free text, and the smart tag and class builder work as usual.
 
-[Unreleased]: https://github.com/ModuShip/FormWind/compare/v0.1.10-preview.4...HEAD
+[Unreleased]: https://github.com/ModuShip/FormWind/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/ModuShip/FormWind/compare/v0.1.10-preview.4...v0.2.0
 [0.1.10-preview.4]: https://github.com/ModuShip/FormWind/compare/v0.1.10-preview.3...v0.1.10-preview.4
 [0.1.10-preview.3]: https://github.com/ModuShip/FormWind/compare/v0.1.10-preview.2...v0.1.10-preview.3
 [0.1.10-preview.2]: https://github.com/ModuShip/FormWind/compare/v0.1.10-preview.1...v0.1.10-preview.2
