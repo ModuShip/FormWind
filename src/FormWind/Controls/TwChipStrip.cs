@@ -29,6 +29,9 @@ public enum TwWheelMode
 /// <c>MaximumSize</c>, past which it scrolls) and as tall as the tallest; hidden chips take no room, and a chip whose size
 /// changes later (classes applied, text changed) resizes the strip. The ‹ › buttons are square in every alignment, as tall as the chip row (up to 48 px), follow
 /// <see cref="ChipAlignment"/> and are laid over the chips only while shown: a hidden button takes no room.
+/// <para>Chips are <see cref="Gap"/> apart; their <c>Margin</c> is not used. A child that is not a <see cref="TwChip"/> (a
+/// "Tags:" label before the chips) keeps the <c>Margin</c> set on it: its left and right are added to the gap beside it,
+/// its top and bottom move it within the row (<c>Margin = (0, 2, 8, 0)</c> sits 1 px lower with 8 px more room after it).</para>
 /// <para>The scroll buttons are children too: walk <see cref="Chips"/>, not <c>Controls</c>, to rebuild the chips. A scroll
 /// button that is removed or disposed anyway is put back (a new one when disposed).</para>
 /// <code>
@@ -200,8 +203,27 @@ public class TwChipStrip : TwPanel
 
     private static Size ChipSize(Control chip) => chip.AutoSize ? chip.GetPreferredSize(Size.Empty) : chip.Size;
 
+    /// <summary>
+    /// The room kept around a child: a child that is not a <see cref="TwChip"/> (a label before the chips) keeps the
+    /// <c>Margin</c> set on it, added to <see cref="Gap"/> beside it and shifting it within the row's height; chips and
+    /// children whose margin was left at its default only get <see cref="Gap"/>.
+    /// </summary>
+    private static Padding ChildMargin(Control child)
+    {
+        if (child is TwChip) return Padding.Empty;
+        var property = TypeDescriptor.GetProperties(child)[nameof(Margin)];
+        return property != null && property.ShouldSerializeValue(child) ? child.Margin : Padding.Empty;
+    }
+
+    private static Size OuterSize(Control chip)
+    {
+        var size = ChipSize(chip);
+        var margin = ChildMargin(chip);
+        return new Size(size.Width + margin.Horizontal, size.Height + margin.Vertical);
+    }
+
     private int ContentWidthOf(Control[] chips) =>
-        chips.Length == 0 ? 0 : chips.Sum(c => ChipSize(c).Width) + Scale(_gap) * (chips.Length - 1);
+        chips.Length == 0 ? 0 : chips.Sum(c => OuterSize(c).Width) + Scale(_gap) * (chips.Length - 1);
 
     /// <summary>Width: the chips side by side plus padding and border (kept within <c>MaximumSize</c>, where the strip scrolls); height: the tallest chip.</summary>
     public override Size GetPreferredSize(Size proposedSize)
@@ -211,7 +233,7 @@ public class TwChipStrip : TwPanel
         return new Size(ContentWidthOf(chips) + Padding.Horizontal + border.Horizontal, RowHeightOf(chips) + Padding.Vertical + border.Vertical);
     }
 
-    private static int RowHeightOf(Control[] chips) => chips.Length == 0 ? 0 : chips.Max(c => ChipSize(c).Height);
+    private static int RowHeightOf(Control[] chips) => chips.Length == 0 ? 0 : chips.Max(c => OuterSize(c).Height);
 
     /// <summary>Where the chips sit in the strip's height (<see cref="TwAlign.Stretch"/> = as tall as the strip).</summary>
     [Category("Layout"), DefaultValue(TwAlign.Center)]
@@ -269,8 +291,9 @@ public class TwChipStrip : TwPanel
         int x = 0, gap = Scale(_gap);
         foreach (var c in LaidOutChips)
         {
-            if (c == chip) return x;
-            x += c.Width + gap;
+            var margin = ChildMargin(c);
+            if (c == chip) return x + margin.Left;
+            x += c.Width + margin.Horizontal + gap;
         }
         return x;
     }
@@ -556,10 +579,13 @@ public class TwChipStrip : TwPanel
             for (int i = 0; i < chips.Length; i++)
             {
                 var size = sizes[i];
-                if (_chipAlignment == TwAlign.Stretch) size.Height = Math.Max(1, area.Height);
-                int left = rtl ? area.Left + area.Right - x - size.Width : x;
-                chips[i].SetBounds(left, ChipTop(area, size.Height), size.Width, size.Height);
-                x += size.Width + gap;
+                var margin = ChildMargin(chips[i]);
+                if (_chipAlignment == TwAlign.Stretch) size.Height = Math.Max(1, area.Height - margin.Vertical);
+                int start = x + margin.Left;
+                int left = rtl ? area.Left + area.Right - start - size.Width : start;
+                int top = ChipTop(area, size.Height + margin.Vertical) + margin.Top;
+                chips[i].SetBounds(left, top, size.Width, size.Height);
+                x += size.Width + margin.Horizontal + gap;
             }
 
             // Uçlardaki düğmeler yalnızca o yönde gizli çip varken görünür.

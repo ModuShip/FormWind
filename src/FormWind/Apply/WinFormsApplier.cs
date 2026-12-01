@@ -35,7 +35,7 @@ public class WinFormsApplier : IStyleApplier
         ApplyColors(control, back, fore, original, applied, timing.Animates(TwTransitionProperty.Colors) ? timing : TwTiming.None, context.DesignMode);
         // RTF olarak yüklenen metnin "otomatik" rengi ForeColor yerine sistem yazı rengiyle çizilir (bkz. TwRichTextColor).
         if (!context.DesignMode && control is RichTextBox rich) TwRichTextColor.Update(rich, fore.HasValue);
-        ApplyFont(control, style, original, applied, context.Theme, context.DesignMode);
+        ApplyFont(control, style, original, applied, context.Theme, context.DesignMode, context.RescaleFontForms);
         ApplySpacing(control, style, original, applied, context.Scale);
         if (!context.DesignMode) WatchSpacing(control, applied);
         ApplySize(control, style, context.Scale);
@@ -684,9 +684,9 @@ public class WinFormsApplier : IStyleApplier
     }
 
     // font null = ResetFont (the inherited font).
-    private static void SetFont(Control control, Font? font, bool designMode)
+    private static void SetFont(Control control, Font? font, bool designMode, bool rescaleFontForms)
     {
-        if (!designMode && control is ContainerControl { AutoScaleMode: AutoScaleMode.Font } container)
+        if (!designMode && !rescaleFontForms && control is ContainerControl { AutoScaleMode: AutoScaleMode.Font } container)
         {
             SetFontKeepingScale(container, font);
             return;
@@ -696,7 +696,7 @@ public class WinFormsApplier : IStyleApplier
         else control.Font = font;
     }
 
-    private static void ApplyFont(Control control, TwStyle style, TwOriginal original, Applied applied, TwTheme theme, bool designMode)
+    private static void ApplyFont(Control control, TwStyle style, TwOriginal original, Applied applied, TwTheme theme, bool designMode, bool rescaleFontForms)
     {
         if (style.HasFont)
         {
@@ -707,13 +707,13 @@ public class WinFormsApplier : IStyleApplier
             var baseFont = original.Font is Font own ? ScaleFont(own, TwDpi.DeviceDpi(control) / (float)original.FontDpi)
                 : control.Parent?.Font ?? ScaleFont(Control.DefaultFont, TwDpi.FontScale(control));
             var font = TwFonts.Create(style, baseFont, theme, TwDpi.FontScale(control));
-            if (!control.Font.Equals(font)) SetFont(control, font, designMode);
+            if (!control.Font.Equals(font)) SetFont(control, font, designMode, rescaleFontForms);
             applied.Font = true;
         }
         else if (applied.Font)
         {
-            if (original.Font is Font restore) SetFont(control, ScaleFont(restore, TwDpi.DeviceDpi(control) / (float)original.FontDpi), designMode);
-            else SetFont(control, null, designMode);
+            if (original.Font is Font restore) SetFont(control, ScaleFont(restore, TwDpi.DeviceDpi(control) / (float)original.FontDpi), designMode, rescaleFontForms);
+            else SetFont(control, null, designMode, rescaleFontForms);
             applied.Font = false;
         }
     }

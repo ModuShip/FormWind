@@ -303,6 +303,52 @@ public class TailwindProvider : Component, IExtenderProvider, ISupportInitialize
         }
     }
 
+    private bool _preserveFontSize = true;
+
+    /// <summary>
+    /// With <see cref="PreserveLayout"/>, whether the font size classes (<c>text-sm</c>, <c>text-[12px]</c>, <c>leading-*</c>)
+    /// are left out too (the default). Set it to <c>false</c> to keep the Designer's bounds and spacing while font sizes from
+    /// the classes still apply. Has no effect without <see cref="PreserveLayout"/>.
+    /// </summary>
+    [Category("FormWind"), DefaultValue(true), Description("With PreserveLayout, also ignores font size classes.")]
+    public bool PreserveFontSize
+    {
+        get => _preserveFontSize;
+        set
+        {
+            if (_preserveFontSize == value) return;
+            _preserveFontSize = value;
+            if (!_preserveLayout) return;
+            ReparseAll();
+            RefreshAll();
+        }
+    }
+
+    private bool _rescaleFontForms;
+
+    /// <summary>
+    /// Font classes on an <see cref="AutoScaleMode.Font"/> form (or UserControl) make WinForms rescale it and its children to
+    /// the new font at run time, as before 0.2.0. Off by default: the Designer's sizes stay. Set it before the classes.
+    /// </summary>
+    [Category("FormWind"), DefaultValue(false), Description("Lets WinForms rescale AutoScaleMode.Font containers to the font classes, as before 0.2.0.")]
+    public bool RescaleFontForms
+    {
+        get => _rescaleFontForms;
+        set
+        {
+            if (_rescaleFontForms == value) return;
+            _rescaleFontForms = value;
+            RefreshAll();
+        }
+    }
+
+    // Controls whose layout classes apply although PreserveLayout is on (SetClasses with applyLayout).
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Control, object> _layoutApplied =
+        new System.Runtime.CompilerServices.ConditionalWeakTable<Control, object>();
+
+    /// <summary>Whether the layout classes of <paramref name="control"/> are left out (see <see cref="PreserveLayout"/>).</summary>
+    internal bool StripsLayout(Control control) => _preserveLayout && !_layoutApplied.TryGetValue(control, out _);
+
     /// <summary>
     /// With <see cref="AutoStyle"/>, controls whose background is their parent's background set explicitly are left to inherit
     /// it before they are styled (see <see cref="InheritCopiedBackColors"/>). Theme engines of existing applications often copy
@@ -448,6 +494,25 @@ public class TailwindProvider : Component, IExtenderProvider, ISupportInitialize
     public void SetClasses(Control control, string? value)
     {
         if (control is null) throw new ArgumentNullException(nameof(control));
+        _layoutApplied.Remove(control);
+        SetClassesCore(control, value);
+    }
+
+    /// <summary>
+    /// Gives <paramref name="control"/> its classes; with <paramref name="applyLayout"/> its size, spacing and font size
+    /// classes apply even though <see cref="PreserveLayout"/> is on, for controls built in code that have no Designer bounds
+    /// to keep.
+    /// </summary>
+    public void SetClasses(Control control, string? value, bool applyLayout)
+    {
+        if (control is null) throw new ArgumentNullException(nameof(control));
+        _layoutApplied.Remove(control);
+        if (applyLayout) _layoutApplied.Add(control, new object());
+        SetClassesCore(control, value);
+    }
+
+    private void SetClassesCore(Control control, string? value)
+    {
 
         var own = TwParser.Normalize(value);
         _bindings.TryGetValue(control, out var binding);

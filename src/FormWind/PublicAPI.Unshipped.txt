@@ -1,1 +1,159 @@
 #nullable enable
+FormWind.TailwindProvider.PreserveFontSize.get -> bool
+FormWind.TailwindProvider.PreserveFontSize.set -> void
+FormWind.TailwindProvider.RescaleFontForms.get -> bool
+FormWind.TailwindProvider.RescaleFontForms.set -> void
+FormWind.TailwindProvider.SetClasses(System.Windows.Forms.Control! control, string? value, bool applyLayout) -> void
+static FormWind.TwAutoTheme.PreserveFontSize.get -> bool
+static FormWind.TwAutoTheme.PreserveFontSize.set -> void
+static FormWind.TwAutoTheme.RescaleFontForms.get -> bool
+static FormWind.TwAutoTheme.RescaleFontForms.set -> void
+FormWind.TwPopover.DropDown.get -> System.Windows.Forms.ToolStripDropDown?
+FormWind.TwPopover.CornerRadius.get -> float
+FormWind.TwPopover.CornerRadius.set -> void
+FormWind.TwPopover.ShowArrow.get -> bool
+FormWind.TwPopover.ShowArrow.set -> void
+FormWind.TwPopover.ArrowSize.get -> int
+FormWind.TwPopover.ArrowSize.set -> void
+FormWind.TwPopover.UpdatePosition() -> void
+FormWind.TwInfoTipTrigger
+FormWind.TwInfoTipTrigger.HoverAndClick = 0 -> FormWind.TwInfoTipTrigger
+FormWind.TwInfoTipTrigger.Click = 1 -> FormWind.TwInfoTipTrigger
+FormWind.TwInfoTipIconStyle
+FormWind.TwInfoTipIconStyle.Outline = 0 -> FormWind.TwInfoTipIconStyle
+FormWind.TwInfoTipIconStyle.Filled = 1 -> FormWind.TwInfoTipIconStyle
+FormWind.TwInfoTip.Trigger.get -> FormWind.TwInfoTipTrigger
+FormWind.TwInfoTip.Trigger.set -> void
+FormWind.TwInfoTip.ShowArrow.get -> bool
+FormWind.TwInfoTip.ShowArrow.set -> void
+FormWind.TwInfoTip.IconStyle.get -> FormWind.TwInfoTipIconStyle
+FormWind.TwInfoTip.IconStyle.set -> void
+FormWind.TwDialogTitle
+FormWind.TwDialogTitle.Body = 0 -> FormWind.TwDialogTitle
+FormWind.TwDialogTitle.Caption = 1 -> FormWind.TwDialogTitle
+FormWind.TwDialogTitle.Both = 2 -> FormWind.TwDialogTitle
+FormWind.TwDialogOptions.TitlePlacement.get -> FormWind.TwDialogTitle
+FormWind.TwDialogOptions.TitlePlacement.set -> void
+FormWind.TwTexts.Minimize.get -> string!
+FormWind.TwTexts.Minimize.set -> void
+FormWind.TwTexts.Maximize.get -> string!
+FormWind.TwTexts.Maximize.set -> void
+FormWind.TwTexts.Restore.get -> string!
+FormWind.TwTexts.Restore.set -> void
+FormWind.TwCaptionGlyphs
+FormWind.TwCaptionGlyphs.OnHover = 0 -> FormWind.TwCaptionGlyphs
+FormWind.TwCaptionGlyphs.Always = 1 -> FormWind.TwCaptionGlyphs
+FormWind.TwCaptionGlyphs.Never = 2 -> FormWind.TwCaptionGlyphs
+FormWind.TwCaptionButtons.MinimizeEnabled.get -> bool
+FormWind.TwCaptionButtons.MinimizeEnabled.set -> void
+FormWind.TwCaptionButtons.MaximizeEnabled.get -> bool
+FormWind.TwCaptionButtons.MaximizeEnabled.set -> void
+FormWind.TwCaptionButtons.DotGlyphs.get -> FormWind.TwCaptionGlyphs
+FormWind.TwCaptionButtons.DotGlyphs.set -> void
+FormWind.TwCaptionButtons.DotBorderColor.get -> System.Drawing.Color
+FormWind.TwCaptionButtons.DotBorderColor.set -> void
+FormWind.TwCaptionButtons.InactiveDotColor.get -> System.Drawing.Color
+FormWind.TwCaptionButtons.InactiveDotColor.set -> void
+FormWind.TwCaptionButtons.ShowToolTips.get -> bool
+FormWind.TwCaptionButtons.ShowToolTips.set -> void
+FormWind.TwButtonPaintEventArgs
+FormWind.TwButtonPaintEventArgs.TwButtonPaintEventArgs(System.Drawing.Graphics! graphics, System.Drawing.Rectangle clipRectangle, System.Drawing.Rectangle contentBounds) -> void
+FormWind.TwButtonPaintEventArgs.ContentBounds.get -> System.Drawing.Rectangle
+FormWind.TwButtonPaintEventArgs.Handled.get -> bool
+FormWind.TwButtonPaintEventArgs.Handled.set -> void
+FormWind.TwButton.PaintContent -> System.EventHandler<FormWind.TwButtonPaintEventArgs!>?
+FormWind.TwButton.IsHovered.get -> bool
+FormWind.TwButton.IsPressed.get -> bool
+FormWind.TwButton.SurroundColor.get -> System.Drawing.Color
+FormWind.TwButton.SurroundColor.set -> void
+FormWind.TwButton.ClipCorners.get -> bool
+FormWind.TwButton.ClipCorners.set -> void
+FormWind.TwButton.EdgePixelOffset.get -> System.Drawing.Drawing2D.PixelOffsetMode
+FormWind.TwButton.EdgePixelOffset.set -> void
+FormWind.TwButton.TextFlags.get -> System.Windows.Forms.TextFormatFlags
+FormWind.TwButton.TextFlags.set -> void
+override FormWind.TwButton.OnMouseEnter(System.EventArgs! e) -> void
+override FormWind.TwButton.OnMouseLeave(System.EventArgs! e) -> void
+override FormWind.TwButton.OnMouseDown(System.Windows.Forms.MouseEventArgs! mevent) -> void
+override FormWind.TwButton.OnMouseUp(System.Windows.Forms.MouseEventArgs! mevent) -> void
+override FormWind.TwButton.OnKeyDown(System.Windows.Forms.KeyEventArgs! kevent) -> void
+override FormWind.TwButton.OnKeyUp(System.Windows.Forms.KeyEventArgs! kevent) -> void
+override FormWind.TwButton.OnLostFocus(System.EventArgs! e) -> void
+override FormWind.TwButton.OnSizeChanged(System.EventArgs! e) -> void
+FormWind.TwChip.ClassHeight.get -> int?
+static FormWind.TwNativeCorners.SetBorderColor(System.Windows.Forms.Form! form, System.Drawing.Color color) -> bool
+static FormWind.TwIcons.RegisterSvg(string! name, string! svg) -> void
+static FormWind.TwIcons.Weight.get -> float
+static FormWind.TwIcons.Weight.set -> void
+static FormWind.TwIcons.Scale.get -> float
+static FormWind.TwIcons.Scale.set -> void
+FormWind.TwSelect.SelectedValueChanged -> System.EventHandler?
+FormWind.TwSelect.DataSource.get -> object?
+FormWind.TwSelect.DataSource.set -> void
+FormWind.TwSelect.DisplayMember.get -> string!
+FormWind.TwSelect.DisplayMember.set -> void
+FormWind.TwSelect.ValueMember.get -> string!
+FormWind.TwSelect.ValueMember.set -> void
+FormWind.TwSelect.SelectedDataItem.get -> object?
+FormWind.TwSelect.SelectedValue.get -> object?
+FormWind.TwSelect.SelectedValue.set -> void
+FormWind.TwSelect.IndexOfValue(object? value) -> int
+virtual FormWind.TwSelect.OnSelectedValueChanged(System.EventArgs! e) -> void
+FormWind.TwTabStrip.SetTabDot(int index, System.Drawing.Color color) -> void
+FormWind.TwTabStrip.GetTabDot(int index) -> System.Drawing.Color
+FormWind.TwTabStrip.SetTabBadge(int index, string? badge) -> void
+FormWind.TwTabStrip.GetTabBadge(int index) -> string?
+FormWind.TwTabStrip.BadgeForeColor.get -> System.Drawing.Color
+FormWind.TwTabStrip.BadgeForeColor.set -> void
+FormWind.TwNumberBoxLayout
+FormWind.TwNumberBoxLayout.Spin = 0 -> FormWind.TwNumberBoxLayout
+FormWind.TwNumberBoxLayout.Stepper = 1 -> FormWind.TwNumberBoxLayout
+FormWind.TwNumberBox.ButtonLayout.get -> FormWind.TwNumberBoxLayout
+FormWind.TwNumberBox.ButtonLayout.set -> void
+FormWind.TwNumberBox.Format.get -> string?
+FormWind.TwNumberBox.Format.set -> void
+FormWind.TwConfirmPopover
+FormWind.TwConfirmPopover.TwConfirmPopover() -> void
+FormWind.TwConfirmPopover.Confirmed -> System.EventHandler?
+FormWind.TwConfirmPopover.Cancelled -> System.EventHandler?
+FormWind.TwConfirmPopover.Title.get -> string!
+FormWind.TwConfirmPopover.Title.set -> void
+FormWind.TwConfirmPopover.Message.get -> string!
+FormWind.TwConfirmPopover.Message.set -> void
+FormWind.TwConfirmPopover.ConfirmText.get -> string?
+FormWind.TwConfirmPopover.ConfirmText.set -> void
+FormWind.TwConfirmPopover.CancelText.get -> string?
+FormWind.TwConfirmPopover.CancelText.set -> void
+FormWind.TwConfirmPopover.Danger.get -> bool
+FormWind.TwConfirmPopover.Danger.set -> void
+FormWind.TwConfirmPopover.Dark.get -> bool?
+FormWind.TwConfirmPopover.Dark.set -> void
+FormWind.TwConfirmPopover.Card.get -> FormWind.TwPanel!
+FormWind.TwConfirmPopover.ConfirmButton.get -> FormWind.TwButton!
+FormWind.TwConfirmPopover.CancelButton.get -> FormWind.TwButton!
+FormWind.TwConfirmPopover.Confirm() -> void
+override FormWind.TwConfirmPopover.Dispose(bool disposing) -> void
+FormWind.TwStepDots
+FormWind.TwStepDots.TwStepDots() -> void
+FormWind.TwStepDots.StepClicked -> System.EventHandler<FormWind.TwStepEventArgs!>?
+FormWind.TwStepDots.Count.get -> int
+FormWind.TwStepDots.Count.set -> void
+FormWind.TwStepDots.Current.get -> int
+FormWind.TwStepDots.Current.set -> void
+FormWind.TwStepDots.DotSize.get -> int
+FormWind.TwStepDots.DotSize.set -> void
+FormWind.TwStepDots.Gap.get -> int
+FormWind.TwStepDots.Gap.set -> void
+FormWind.TwStepDots.InactiveColor.get -> System.Drawing.Color
+FormWind.TwStepDots.InactiveColor.set -> void
+FormWind.TwStepDots.Clickable.get -> bool
+FormWind.TwStepDots.Clickable.set -> void
+FormWind.TwStepDots.GetDotBounds(int index) -> System.Drawing.Rectangle
+override FormWind.TwStepDots.DefaultSize.get -> System.Drawing.Size
+override FormWind.TwStepDots.GetPreferredSize(System.Drawing.Size proposedSize) -> System.Drawing.Size
+override FormWind.TwStepDots.OnPaint(System.Windows.Forms.PaintEventArgs! e) -> void
+override FormWind.TwStepDots.OnMouseMove(System.Windows.Forms.MouseEventArgs! e) -> void
+override FormWind.TwStepDots.OnMouseClick(System.Windows.Forms.MouseEventArgs! e) -> void
+FormWind.TwStepEventArgs
+FormWind.TwStepEventArgs.TwStepEventArgs(int index) -> void
+FormWind.TwStepEventArgs.Index.get -> int

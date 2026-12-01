@@ -371,10 +371,26 @@ public enum TwCaptionButtonStyle
     Dots,
 }
 
+/// <summary>When <see cref="TwCaptionButtons"/> draws the glyphs on its dots (<see cref="TwCaptionButtonStyle.Dots"/>).</summary>
+public enum TwCaptionGlyphs
+{
+    /// <summary>On all dots while the mouse is over the group (default), as macOS does.</summary>
+    OnHover,
+
+    /// <summary>Always.</summary>
+    Always,
+
+    /// <summary>Never: plain dots.</summary>
+    Never,
+}
+
 /// <summary>
 /// Minimize, maximize / restore and close buttons for a window without a title bar (<see cref="TwWindowChrome"/>), drawn
 /// like Windows' own (<see cref="TwCaptionButtonStyle.Windows"/>) or as colored dots (<see cref="TwCaptionButtonStyle.Dots"/>).
-/// Glyphs use <c>ForeColor</c>; the close button turns red under the mouse.
+/// Glyphs use <c>ForeColor</c>; the close button turns red under the mouse. A transparent <c>BackColor</c> (the default) shows
+/// whatever the parent paints behind it (a gradient title bar), not a box of the parent's color. Each button has a tool tip
+/// from <see cref="TwTexts"/>; <see cref="MinimizeEnabled"/> / <see cref="MaximizeEnabled"/> gray a button out, and the dots
+/// take <see cref="DotGlyphs"/>, <see cref="DotBorderColor"/> and <see cref="InactiveDotColor"/> (the window is not active).
 /// </summary>
 [ToolboxItem(true)]
 [Description("Minimize, maximize and close buttons for a window without a title bar.")]
@@ -384,6 +400,10 @@ public class TwCaptionButtons : Control
     private int _pressed = -1;
     private Form? _form;
     private TwCaptionButtonStyle _buttonStyle;
+    private ToolTip? _toolTip;
+    private bool _minimizeEnabled = true, _maximizeEnabled = true;
+    private TwCaptionGlyphs _dotGlyphs;
+    private static readonly Color DefaultDotBorder = Color.FromArgb(48, 0, 0, 0);
 
     public TwCaptionButtons()
     {
@@ -445,6 +465,97 @@ public class TwCaptionButtons : Control
     public Color CloseHoverBackColor { get; set; } = ColorTranslator.FromHtml("#c42b1c");
 
     private bool ShouldSerializeCloseHoverBackColor() => CloseHoverBackColor.ToArgb() != ColorTranslator.FromHtml("#c42b1c").ToArgb();
+
+    /// <summary>Whether the minimize button works; a disabled one is drawn faded and does nothing (the form's own minimize box is not changed).</summary>
+    [Category("Behavior"), DefaultValue(true)]
+    public bool MinimizeEnabled
+    {
+        get => _minimizeEnabled;
+        set
+        {
+            _minimizeEnabled = value;
+            Invalidate();
+        }
+    }
+
+    /// <summary>Whether the maximize / restore button works; a disabled one is drawn faded and does nothing.</summary>
+    [Category("Behavior"), DefaultValue(true)]
+    public bool MaximizeEnabled
+    {
+        get => _maximizeEnabled;
+        set
+        {
+            _maximizeEnabled = value;
+            Invalidate();
+        }
+    }
+
+    /// <summary>When the dots show their glyphs (<see cref="TwCaptionButtonStyle.Dots"/>).</summary>
+    [Category("Appearance"), DefaultValue(TwCaptionGlyphs.OnHover)]
+    public TwCaptionGlyphs DotGlyphs
+    {
+        get => _dotGlyphs;
+        set
+        {
+            _dotGlyphs = value;
+            Invalidate();
+        }
+    }
+
+    /// <summary>The thin ring around each dot; <see cref="Color.Empty"/> = none. Default: black at 19 % opacity.</summary>
+    [Category("Appearance")]
+    public Color DotBorderColor { get; set; } = DefaultDotBorder;
+
+    private bool ShouldSerializeDotBorderColor() => DotBorderColor.ToArgb() != DefaultDotBorder.ToArgb();
+
+    /// <summary>
+    /// The color of all dots while the window is not the active one (macOS grays them); <see cref="Color.Empty"/> (default)
+    /// keeps their colors. The glyphs still appear under the mouse.
+    /// </summary>
+    [Category("Appearance")]
+    public Color InactiveDotColor { get; set; } = Color.Empty;
+
+    private bool ShouldSerializeInactiveDotColor() => !InactiveDotColor.IsEmpty;
+
+    /// <summary>Shows a tool tip with the button's name (<see cref="TwTexts.Minimize"/>, <see cref="TwTexts.Close"/> …) under the mouse.</summary>
+    [Category("Behavior"), DefaultValue(true)]
+    public bool ShowToolTips { get; set; } = true;
+
+    private bool IsEnabled(Kind kind) => kind switch
+    {
+        Kind.Minimize => _minimizeEnabled,
+        Kind.Maximize => _maximizeEnabled,
+        _ => true,
+    };
+
+    private string ToolTipFor(Kind kind)
+    {
+        var texts = TwTexts.Current;
+        return kind switch
+        {
+            Kind.Minimize => texts.Minimize,
+            Kind.Maximize => FindForm()?.WindowState == FormWindowState.Maximized ? texts.Restore : texts.Maximize,
+            _ => texts.Close,
+        };
+    }
+
+    // İpucu, imlecin altındaki düğme değişince güncellenir.
+    private void UpdateToolTip()
+    {
+        if (!ShowToolTips || DesignMode) return;
+        _toolTip ??= new ToolTip { ShowAlways = true };
+        var text = _hover >= 0 && _hover < Buttons().Count ? ToolTipFor(Buttons()[_hover].Kind) : "";
+        if (_toolTip.GetToolTip(this) != text) _toolTip.SetToolTip(this, text);
+    }
+
+    /// <summary>The tool tip text shown for the button at a client point (tests).</summary>
+    internal string ToolTipAt(Point point)
+    {
+        int index = IndexAt(point);
+        return index < 0 ? "" : ToolTipFor(Buttons()[index].Kind);
+    }
+
+    private bool FormActive => FindForm() is { } form && Form.ActiveForm == form;
 
     private float DpiScale => TwDpi.DeviceDpi(this) / 96f;
 
@@ -532,12 +643,27 @@ public class TwCaptionButtons : Control
     protected override void OnParentChanged(EventArgs e)
     {
         base.OnParentChanged(e);
-        if (_form != null) _form.Resize -= OnFormResize;
+        if (_form != null)
+        {
+            _form.Resize -= OnFormResize;
+            _form.Activated -= OnFormActivation;
+            _form.Deactivate -= OnFormActivation;
+        }
         _form = FindForm();
-        if (_form != null) _form.Resize += OnFormResize;
+        if (_form != null)
+        {
+            _form.Resize += OnFormResize;
+            _form.Activated += OnFormActivation;
+            _form.Deactivate += OnFormActivation;
+        }
     }
 
     private void OnFormResize(object? sender, EventArgs e) => Invalidate();
+
+    private void OnFormActivation(object? sender, EventArgs e)
+    {
+        if (!InactiveDotColor.IsEmpty) Invalidate();
+    }
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
@@ -545,6 +671,7 @@ public class TwCaptionButtons : Control
         int index = IndexAt(e.Location);
         if (index == _hover) return;
         _hover = index;
+        UpdateToolTip();
         Invalidate();
     }
 
@@ -552,6 +679,7 @@ public class TwCaptionButtons : Control
     {
         base.OnMouseLeave(e);
         _hover = -1;
+        UpdateToolTip();
         Invalidate();
     }
 
@@ -570,7 +698,8 @@ public class TwCaptionButtons : Control
         _pressed = -1;
         Invalidate();
         if (e.Button != MouseButtons.Left || pressed < 0 || pressed != IndexAt(e.Location)) return;
-        PerformAction(Buttons()[pressed].Kind);
+        var kind = Buttons()[pressed].Kind;
+        if (IsEnabled(kind)) PerformAction(kind);
     }
 
     private void PerformAction(Kind kind)
@@ -600,7 +729,8 @@ public class TwCaptionButtons : Control
 
     protected override void OnPaint(PaintEventArgs e)
     {
-        TwPainter.PaintParentBackground(this, e.Graphics);
+        // Saydam zeminde üst denetimin kendi çizimi (degrade başlık) görünür; düz renkli kutu değil.
+        if (BackColor.A < 255) TwPainter.PaintParentSurface(this, e.Graphics);
         if (BackColor.A > 0) using (var back = new SolidBrush(BackColor)) e.Graphics.FillRectangle(back, ClientRectangle);
         var g = e.Graphics;
         float s = DpiScale;
@@ -614,8 +744,9 @@ public class TwCaptionButtons : Control
         for (int i = 0; i < buttons.Count; i++)
         {
             var (kind, bounds) = buttons[i];
-            var fore = ForeColor;
-            if (i == _hover || i == _pressed)
+            bool enabled = IsEnabled(kind);
+            var fore = enabled ? ForeColor : Color.FromArgb(Math.Max(1, ForeColor.A * 2 / 5), ForeColor);
+            if (enabled && (i == _hover || i == _pressed))
             {
                 var back = kind == Kind.Close ? CloseHoverBackColor : Color.FromArgb(i == _pressed ? 40 : 24, ForeColor);
                 using var brush = new SolidBrush(back);
@@ -654,18 +785,22 @@ public class TwCaptionButtons : Control
     {
         var smoothing = g.SmoothingMode;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        bool showGlyphs = _hover >= 0;
+        bool showGlyphs = _dotGlyphs == TwCaptionGlyphs.Always || _dotGlyphs == TwCaptionGlyphs.OnHover && _hover >= 0;
+        bool inactive = !InactiveDotColor.IsEmpty && !FormActive && _hover < 0;
         for (int i = 0; i < buttons.Count; i++)
         {
             var kind = buttons[i].Kind;
             var circle = DotCircle(i);
+            bool enabled = Enabled && IsEnabled(kind);
             var color = kind switch { Kind.Close => CloseDotColor, Kind.Minimize => MinimizeDotColor, _ => MaximizeDotColor };
-            if (!Enabled) color = TwCharts.Blend(color, Color.Gray, 0.6f);
+            if (inactive) color = InactiveDotColor;
+            if (!enabled) color = TwCharts.Blend(inactive ? InactiveDotColor : color, Color.Gray, 0.6f);
             else if (i == _pressed) color = TwCharts.Blend(color, Color.Black, 0.25f);
             using (var fill = new SolidBrush(color)) g.FillEllipse(fill, circle);
-            using (var rim = new Pen(Color.FromArgb(48, 0, 0, 0), Math.Max(1f, s)))
-                g.DrawEllipse(rim, circle.Left + 0.5f, circle.Top + 0.5f, circle.Width - 1, circle.Height - 1);
-            if (!showGlyphs) continue;
+            if (!DotBorderColor.IsEmpty && DotBorderColor.A > 0)
+                using (var rim = new Pen(DotBorderColor, Math.Max(1f, s)))
+                    g.DrawEllipse(rim, circle.Left + 0.5f, circle.Top + 0.5f, circle.Width - 1, circle.Height - 1);
+            if (!showGlyphs || !enabled) continue;
             using var pen = new Pen(Color.FromArgb(170, 0, 0, 0), Math.Max(1f, s)) { StartCap = LineCap.Round, EndCap = LineCap.Round };
             float cx = circle.Left + circle.Width / 2f, cy = circle.Top + circle.Height / 2f, r = circle.Width * 0.2f;
             switch (kind)
@@ -701,7 +836,14 @@ public class TwCaptionButtons : Control
         if (disposing && _form != null)
         {
             _form.Resize -= OnFormResize;
+            _form.Activated -= OnFormActivation;
+            _form.Deactivate -= OnFormActivation;
             _form = null;
+        }
+        if (disposing)
+        {
+            _toolTip?.Dispose();
+            _toolTip = null;
         }
         base.Dispose(disposing);
     }

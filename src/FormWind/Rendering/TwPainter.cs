@@ -30,6 +30,24 @@ internal static class TwPainter
         return path;
     }
 
+    /// <summary>
+    /// Paints what the parent draws behind <paramref name="control"/> (its background, gradient or image and its own painting),
+    /// so a transparent control shows the parent's surface instead of a box of its color. Falls back to
+    /// <see cref="PaintParentBackground"/> without visual styles.
+    /// </summary>
+    public static void PaintParentSurface(Control control, Graphics graphics)
+    {
+        if (control.Parent is null || !Application.RenderWithVisualStyles)
+        {
+            PaintParentBackground(control, graphics);
+            return;
+        }
+        // Üst denetim WM_PRINTCLIENT ile bu dikdörtgene çizer (zemin + OnPaint); boyamasının yarı saydam kalan yerleri için
+        // önce düz renk.
+        PaintParentBackground(control, graphics);
+        ButtonRenderer.DrawParentBackground(graphics, control.ClientRectangle, control);
+    }
+
     /// <summary>Fills the area outside the corners with the parent's background color.</summary>
     public static void PaintParentBackground(Control control, Graphics graphics)
     {
@@ -47,24 +65,27 @@ internal static class TwPainter
     }
 
     /// <summary>Fills the background with a solid color or (if any) a gradient.</summary>
-    public static void FillSurface(Graphics graphics, Rectangle bounds, float radius, Color color, TwGradient? gradient)
+    public static void FillSurface(Graphics graphics, Rectangle bounds, float radius, Color color, TwGradient? gradient,
+        PixelOffsetMode offset = PixelOffsetMode.Half)
     {
         if (gradient is TwGradient g && bounds.Width > 0 && bounds.Height > 0)
         {
             using var brush = g.CreateBrush(bounds);
-            FillRounded(graphics, bounds, radius, brush);
+            FillRounded(graphics, bounds, radius, brush, offset);
             return;
         }
-        FillRounded(graphics, bounds, radius, color);
+        if (color.A == 0 || bounds.Width <= 0 || bounds.Height <= 0) return;
+        using var solid = new SolidBrush(color);
+        FillRounded(graphics, bounds, radius, solid, offset);
     }
 
     /// <summary>Draws the border: a rounded frame when all sides are equal, otherwise only the defined sides (without corners).</summary>
-    public static void StrokeChrome(Graphics graphics, Rectangle bounds, TwChrome chrome)
+    public static void StrokeChrome(Graphics graphics, Rectangle bounds, TwChrome chrome, PixelOffsetMode offset = PixelOffsetMode.Half)
     {
         if (!chrome.HasBorder || chrome.BorderColor.A == 0) return;
         if (chrome.IsUniformBorder)
         {
-            StrokeRounded(graphics, bounds, chrome.Radius, chrome.BorderTop, chrome.BorderColor);
+            StrokeRounded(graphics, bounds, chrome.Radius, chrome.BorderTop, chrome.BorderColor, offset);
             return;
         }
 
@@ -75,7 +96,7 @@ internal static class TwPainter
         if (chrome.BorderRight > 0) graphics.FillRectangle(brush, new RectangleF(bounds.Right - chrome.BorderRight, bounds.Y, chrome.BorderRight, bounds.Height));
     }
 
-    private static void FillRounded(Graphics graphics, Rectangle bounds, float radius, Brush brush)
+    private static void FillRounded(Graphics graphics, Rectangle bounds, float radius, Brush brush, PixelOffsetMode offset = PixelOffsetMode.Half)
     {
         if (bounds.Width <= 0 || bounds.Height <= 0) return;
         var r = EffectiveRadius(radius, bounds.Size);
@@ -87,13 +108,14 @@ internal static class TwPainter
 
         var state = graphics.Save();
         graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        graphics.PixelOffsetMode = PixelOffsetMode.Half;
+        graphics.PixelOffsetMode = offset;
         using (var path = CreateRoundedRect(bounds, r))
             graphics.FillPath(brush, path);
         graphics.Restore(state);
     }
 
-    public static void StrokeRounded(Graphics graphics, Rectangle bounds, float radius, float width, Color color)
+    public static void StrokeRounded(Graphics graphics, Rectangle bounds, float radius, float width, Color color,
+        PixelOffsetMode offset = PixelOffsetMode.Half)
     {
         if (width <= 0 || color.A == 0 || bounds.Width <= width || bounds.Height <= width) return;
 
@@ -103,7 +125,7 @@ internal static class TwPainter
 
         var state = graphics.Save();
         graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        graphics.PixelOffsetMode = PixelOffsetMode.Half;
+        graphics.PixelOffsetMode = offset;
         using (var pen = new Pen(color, width))
         using (var path = CreateRoundedRect(rect, r))
             graphics.DrawPath(pen, path);

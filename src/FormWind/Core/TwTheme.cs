@@ -178,8 +178,8 @@ public sealed class TwTheme
         icon = null;
         if (string.IsNullOrWhiteSpace(name)) return false;
         if (_svgIcons.TryGetValue(name!, out icon)) return true;
-        // Temanın glifi yerleşik SVG'yi geçer.
-        return !_icons.ContainsKey(name!) && TwIcons.TryGetBuiltInSvg(name!, out icon);
+        // Temanın glifi yerleşik SVG'yi geçer; RegisterSvg ile uygulama genelinde verilen SVG ise onu da geçer.
+        return (!_icons.ContainsKey(name!) || TwIcons.IsRegisteredSvg(name!)) && TwIcons.TryGetBuiltInSvg(name!, out icon);
     }
 
     /// <summary>Whether the name is an SVG or glyph icon.</summary>

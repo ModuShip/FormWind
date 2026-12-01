@@ -1,4 +1,5 @@
 using System;
+using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
@@ -36,6 +37,10 @@ public enum TwCornerPreference
 public static class TwNativeCorners
 {
     private const int DwmwaWindowCornerPreference = 33;
+    private const int DwmwaBorderColor = 34;
+    // DWMWA_COLOR_NONE: no border; DWMWA_COLOR_DEFAULT: the system's border.
+    private const uint DwmColorNone = 0xFFFFFFFE;
+    private const uint DwmColorDefault = 0xFFFFFFFF;
 
     /// <summary>Rounds <paramref name="form"/>'s corners; returns whether Windows accepted it.</summary>
     public static bool Round(Form form) => Set(form, TwCornerPreference.Round);
@@ -53,6 +58,29 @@ public static class TwNativeCorners
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
         {
             // Eski Windows: köşeler düz kalır.
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Sets the color of the thin border Windows 11 draws around <paramref name="form"/> (<c>DWMWA_BORDER_COLOR</c>), to match
+    /// a frameless window's or sheet's own frame. <see cref="Color.Empty"/> gives back the system's border,
+    /// <see cref="Color.Transparent"/> removes it. Returns whether Windows accepted it (<c>false</c> before Windows 11).
+    /// </summary>
+    public static bool SetBorderColor(Form form, Color color)
+    {
+        if (form is null) throw new ArgumentNullException(nameof(form));
+        if (!form.IsHandleCreated) return false;
+        uint value = color.IsEmpty ? DwmColorDefault
+            : color.A == 0 ? DwmColorNone
+            : (uint)(color.R | (color.G << 8) | (color.B << 16));   // COLORREF: 0x00BBGGRR
+        try
+        {
+            int raw = unchecked((int)value);
+            return DwmSetWindowAttribute(form.Handle, DwmwaBorderColor, ref raw, sizeof(int)) == 0;
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+        {
             return false;
         }
     }

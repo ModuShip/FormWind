@@ -25,6 +25,9 @@ public sealed class TwTexts
         Yes = "Evet",
         No = "Hayır",
         Close = "Kapat",
+        Minimize = "Simge durumuna küçült",
+        Maximize = "Ekranı kapla",
+        Restore = "Önceki boyutuna getir",
         Required = "Bu alan zorunludur.",
         InvalidFormat = "Geçersiz biçim.",
         Incomplete = "Eksik giriş.",
@@ -97,6 +100,11 @@ public sealed class TwTexts
     public string Yes { get; set; } = "Yes";
     public string No { get; set; } = "No";
     public string Close { get; set; } = "Close";
+
+    // Başlık çubuğu düğmelerinin ipuçları (TwCaptionButtons).
+    public string Minimize { get; set; } = "Minimize";
+    public string Maximize { get; set; } = "Maximize";
+    public string Restore { get; set; } = "Restore Down";
 
     // Doğrulama (TwField, TwValidators). {0} yer tutucuları string.Format ile doldurulur.
     public string Required { get; set; } = "This field is required.";

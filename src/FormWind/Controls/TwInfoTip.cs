@@ -5,12 +5,34 @@ using System.Windows.Forms;
 
 namespace FormWind;
 
+/// <summary>What opens a <see cref="TwInfoTip"/>'s card.</summary>
+public enum TwInfoTipTrigger
+{
+    /// <summary>Resting the pointer on the icon, a click, Enter or Space (default).</summary>
+    HoverAndClick,
+
+    /// <summary>Only a click, Enter or Space; the card stays until a click outside, Esc or another click on the icon.</summary>
+    Click,
+}
+
+/// <summary>How a <see cref="TwInfoTip"/> draws its icon.</summary>
+public enum TwInfoTipIconStyle
+{
+    /// <summary>The icon set's outline glyph in the text color (default).</summary>
+    Outline,
+
+    /// <summary>A filled circle in the text color with the glyph (<c>i</c>, <c>?</c>) cut out in the background color.</summary>
+    Filled,
+}
+
 /// <summary>
 /// A small info icon next to a term ("OEE", "MTBF") that opens a definition card: hovering shows it without taking the focus
 /// and it stays while the pointer is in the card; a click, Enter or Space opens and closes it (with
 /// <see cref="ClickOpensCard"/> = <c>false</c> a click and Enter raise <c>Click</c> instead). The card has a bold
 /// <see cref="Title"/> and the wrapped <see cref="Description"/>, in the colors around the icon (dark on a dark page) until
-/// <see cref="Card"/> is given classes or colors of its own.
+/// <see cref="Card"/> is given classes or colors of its own. A font, padding or classes given to <see cref="Card"/> are kept:
+/// the card is measured with them. <see cref="Trigger"/>, <see cref="ShowArrow"/> and <see cref="IconStyle"/> make a
+/// click-only, pointing, filled help icon.
 /// <code>
 /// var oee = new TwInfoTip { Title = "OEE", Description = "Availability × performance × quality." };
 /// header.Controls.Add(oee);
@@ -40,7 +62,9 @@ public class TwInfoTip : Control
     private bool _hovered;
     private Font? _boldFont;
     // Uygulama ya da sınıflar kartın rengini verdiyse ikonun çevresinin renkleri artık atanmaz.
-    private bool _customBack, _customFore, _assigning;
+    private bool _customBack, _customFore, _customFont, _customPadding, _assigning;
+    private TwInfoTipTrigger _trigger = TwInfoTipTrigger.HoverAndClick;
+    private bool _showArrow;
 
     public TwInfoTip()
     {
@@ -60,7 +84,51 @@ public class TwInfoTip : Control
         Card.Controls.Add(_title);
         Card.BackColorChanged += (_, _) => _customBack |= !_assigning;
         Card.ForeColorChanged += (_, _) => _customFore |= !_assigning;
+        Card.FontChanged += (_, _) => _customFont |= !_assigning;
+        Card.PaddingChanged += (_, _) => _customPadding |= !_assigning;
     }
+
+    /// <summary>What opens the card: hover and click (default) or only a click (no card when the pointer passes over).</summary>
+    [Category("Behavior"), DefaultValue(TwInfoTipTrigger.HoverAndClick)]
+    public TwInfoTipTrigger Trigger
+    {
+        get => _trigger;
+        set
+        {
+            if (_trigger == value) return;
+            _trigger = value;
+            if (_popover is null) return;
+            if (value == TwInfoTipTrigger.Click) _popover.StopHover(this);
+            else _popover.ShowOnHover(this, HoverDelay);
+        }
+    }
+
+    /// <summary>The card points at the icon with a small arrow (<see cref="TwPopover.ShowArrow"/>).</summary>
+    [Category("Appearance"), DefaultValue(false)]
+    public bool ShowArrow
+    {
+        get => _showArrow;
+        set
+        {
+            _showArrow = value;
+            if (_popover != null) _popover.ShowArrow = value;
+        }
+    }
+
+    /// <summary>How the icon is drawn: the outline glyph (default) or a filled circle.</summary>
+    [Category("Appearance"), DefaultValue(TwInfoTipIconStyle.Outline)]
+    public TwInfoTipIconStyle IconStyle
+    {
+        get => _iconStyle;
+        set
+        {
+            if (_iconStyle == value) return;
+            _iconStyle = value;
+            Invalidate();
+        }
+    }
+
+    private TwInfoTipIconStyle _iconStyle = TwInfoTipIconStyle.Outline;
 
     protected override Size DefaultSize => new Size(16, 16);
 
@@ -142,9 +210,9 @@ public class TwInfoTip : Control
         get
         {
             if (_popover != null) return _popover;
-            _popover = new TwPopover { Content = Card, FocusContent = false, Placement = TwPopoverPlacement.BottomStart };
+            _popover = new TwPopover { Content = Card, FocusContent = false, Placement = TwPopoverPlacement.BottomStart, ShowArrow = _showArrow };
             _popover.Opening += (_, _) => PrepareCard();
-            _popover.ShowOnHover(this, HoverDelay);
+            if (_trigger == TwInfoTipTrigger.HoverAndClick) _popover.ShowOnHover(this, HoverDelay);
             return _popover;
         }
     }
@@ -160,37 +228,40 @@ public class TwInfoTip : Control
     // Kart, açılışta metinlere ve ikonun çevresinin renklerine göre hazırlanır.
     private void PrepareCard()
     {
+        int width = Scale(_maxCardWidth);
         _assigning = true;
         try
         {
             if (!_customBack) Card.BackColor = TwColorsOf.EffectiveBack(this);
             if (!_customFore) Card.ForeColor = ForeColor;
+            // Kartın kendi fontu ve dolgusu (Card.Font / Card.Padding ya da sınıfların text-* / p-* değeri) korunur.
+            if (!_customFont) Card.Font = Font;
+            if (!_customPadding) Card.Padding = new Padding(Scale(CardPadding));
         }
         finally
         {
             _assigning = false;
         }
         Card.BorderColor = TwMotion.Blend(Card.BackColor, Card.ForeColor, 0.18f);
-        Card.Font = Font;
 
-        int padding = Scale(CardPadding), width = Scale(_maxCardWidth);
-        Card.Padding = new Padding(padding);
+        var font = Card.Font;
+        var cardPadding = Card.Padding;
         _title.Text = _titleText;
         _title.Visible = _titleText.Length > 0;
-        if (_boldFont is null || !_boldFont.FontFamily.Equals(Font.FontFamily) || _boldFont.Size != Font.Size)
+        if (_boldFont is null || !_boldFont.FontFamily.Equals(font.FontFamily) || _boldFont.Size != font.Size)
         {
             var old = _boldFont;
-            _boldFont = new Font(Font, FontStyle.Bold);
+            _boldFont = new Font(font, FontStyle.Bold);
             _title.Font = _boldFont;
             old?.Dispose();
         }
         _title.Margin = Padding.Empty;
         _description.Text = _descriptionText;
         _description.Visible = _descriptionText.Length > 0;
-        _description.MaximumSize = new Size(width - 2 * padding, 0);
+        int inner = Math.Max(1, width - cardPadding.Horizontal);
+        _description.MaximumSize = new Size(inner, 0);
 
-        int inner = width - 2 * padding;
-        var footer = PrepareFooter(inner);
+        var footer = PrepareFooter(inner, font);
         // Visible okunmaz: kart gizli açılır pencerede dururken etiketler görünmez sayılır ve ikinci açılışta ölçülmezdi.
         bool hasTitle = _titleText.Length > 0, hasDescription = _descriptionText.Length > 0;
         var title = hasTitle ? TextRenderer.MeasureText(_titleText, _title.Font, new Size(inner, 0), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix) : Size.Empty;
@@ -198,20 +269,20 @@ public class TwInfoTip : Control
         int gap = hasTitle && hasDescription ? Scale(4) : 0;
         _title.Padding = new Padding(0, 0, 0, gap);
         int contentWidth = Math.Max(Math.Max(title.Width, text.Width), footer.Width);
-        Card.Size = new Size(Math.Min(width, contentWidth + 2 * padding), title.Height + gap + text.Height + footer.Height + 2 * padding);
+        Card.Size = new Size(Math.Min(width, contentWidth + cardPadding.Horizontal), title.Height + gap + text.Height + footer.Height + cardPadding.Vertical);
     }
 
     // Alt satır: kartın yazı renginin soluğu, biraz küçük yazı; üstündeki metinden boşlukla ayrılır.
-    private Size PrepareFooter(int inner)
+    private Size PrepareFooter(int inner, Font font)
     {
         _footer.Text = _footerText;
         _footer.Visible = _footerText.Length > 0;
         if (_footerText.Length == 0) return Size.Empty;
-        float size = Math.Max(1f, Font.Size * FooterFontScale);
-        if (_footerFont is null || !_footerFont.FontFamily.Equals(Font.FontFamily) || _footerFont.Size != size)
+        float size = Math.Max(1f, font.Size * FooterFontScale);
+        if (_footerFont is null || !_footerFont.FontFamily.Equals(font.FontFamily) || _footerFont.Size != size)
         {
             var old = _footerFont;
-            _footerFont = new Font(Font.FontFamily, size, Font.Style, Font.Unit);
+            _footerFont = new Font(font.FontFamily, size, font.Style, font.Unit);
             _footer.Font = _footerFont;
             old?.Dispose();
         }
@@ -231,9 +302,26 @@ public class TwInfoTip : Control
             ? _hovered || Focused || IsOpen ? ForeColor : TwMotion.Blend(back, ForeColor, 0.6f)
             : TwMotion.Blend(back, ForeColor, 0.35f);
         int size = Math.Min(Width, Height);
-        TwIconRenderer.DrawIcon(e.Graphics, _iconName, size, new Rectangle((Width - size) / 2, (Height - size) / 2, size, size), color);
+        var bounds = new Rectangle((Width - size) / 2, (Height - size) / 2, size, size);
+        if (_iconStyle == TwInfoTipIconStyle.Filled) PaintFilled(e.Graphics, bounds, color, back);
+        else TwIconRenderer.DrawIcon(e.Graphics, _iconName, size, bounds, color);
         if (Focused && ShowFocusCues)
             TwPainter.StrokeRounded(e.Graphics, ClientRectangle, size / 2f, 1f, ForeColor);
+    }
+
+    // Dolu daire ve içinde zemin renginde "i" ya da "?" (help/question ikonlarında).
+    private void PaintFilled(Graphics graphics, Rectangle bounds, Color color, Color back)
+    {
+        var state = graphics.Save();
+        graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        using (var brush = new SolidBrush(color)) graphics.FillEllipse(brush, bounds.X, bounds.Y, bounds.Width - 1, bounds.Height - 1);
+        graphics.Restore(state);
+        string glyph = _iconName.IndexOf("help", StringComparison.OrdinalIgnoreCase) >= 0
+            || _iconName.IndexOf("question", StringComparison.OrdinalIgnoreCase) >= 0 ? "?" : "i";
+        float points = Math.Max(1f, bounds.Height * 0.62f * 72f / TwDpi.DeviceDpi(this));
+        using var font = new Font(Font.FontFamily, points, FontStyle.Bold);
+        TextRenderer.DrawText(graphics, glyph, font, bounds, back.A == 255 ? back : SystemColors.Window,
+            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
     }
 
     protected override void OnMouseEnter(EventArgs e)

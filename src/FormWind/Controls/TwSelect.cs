@@ -13,12 +13,16 @@ namespace FormWind;
 /// The box is styled with base classes (<c>rounded-full border px-3 text-xs</c>), the menu with <c>menu:</c> and <c>item:</c>.
 /// Used instead of the native ComboBox, whose box cannot be styled; ↑/↓ change the selection, Enter/Space open the menu,
 /// typing selects the item starting with those letters. With <see cref="Searchable"/> a search box appears above the menu.
+/// <para>Bound to data like a <c>ComboBox</c>: <see cref="DataSource"/> (a list, <c>BindingList</c>, <c>DataTable</c> or
+/// <c>BindingSource</c>), <see cref="DisplayMember"/>, <see cref="ValueMember"/>, <see cref="SelectedValue"/> and
+/// <see cref="SelectedValueChanged"/>; <c>DataBindings.Add("SelectedValue", …)</c> works too. With a data source,
+/// <see cref="Items"/> holds the display texts and is rebuilt when the list changes.</para>
 /// </summary>
 [ToolboxItem(true)]
 [DefaultEvent(nameof(SelectedIndexChanged))]
 [DefaultProperty(nameof(Items))]
 [Description("Stylable drop-down list.")]
-public class TwSelect : Control, ITwChrome
+public partial class TwSelect : Control, ITwChrome
 {
     private readonly List<string> _items = new List<string>();
     private TwChrome _chrome = TwChrome.None;
@@ -59,6 +63,7 @@ public class TwSelect : Control, ITwChrome
             if (AutoSize && SizeToSelection) Parent?.PerformLayout(this, nameof(SelectedIndex));
             AccessibilityNotifyClients(AccessibleEvents.ValueChange, -1);
             SelectedIndexChanged?.Invoke(this, EventArgs.Empty);
+            OnSelectedValueChanged(EventArgs.Empty);
         }
     }
 
@@ -324,7 +329,11 @@ public class TwSelect : Control, ITwChrome
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) _menu?.Dispose();
+        if (disposing)
+        {
+            _menu?.Dispose();
+            UnbindData();
+        }
         base.Dispose(disposing);
     }
 

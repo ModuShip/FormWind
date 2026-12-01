@@ -8,8 +8,9 @@ namespace FormWind;
 
 /// <summary>
 /// Name → code point table for the icon font shipped with Windows (Segoe Fluent Icons / Segoe MDL2 Assets).
-/// Both fonts use the same code points for these icons. More icons can be added with <see cref="Register"/> or
-/// <c>icons</c> in the theme file; <c>#E710</c> can be written for a code point directly.
+/// Both fonts use the same code points for these icons. More icons can be added with <see cref="Register"/>, as SVG with
+/// <see cref="RegisterSvg"/> (also to replace a font icon app-wide) or <c>icons</c> in the theme file; <c>#E710</c> can be
+/// written for a code point directly. <see cref="Weight"/> and <see cref="Scale"/> make every icon bolder or larger.
 /// </summary>
 public static class TwIcons
 {
@@ -63,7 +64,45 @@ public static class TwIcons
         ["bookmark"] = SvgHead + "<path d=\"M5.5 2.5h13v19.5l-6.5-4.75-6.5 4.75z\"/></svg>",
         ["bookmark-filled"] = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"currentColor\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linejoin=\"round\"><path d=\"M5.5 2.5h13v19.5l-6.5-4.75-6.5 4.75z\"/></svg>",
         ["factory"] = SvgHead + "<path d=\"M2 21.5V11l5.75 3.5V11l5.75 3.5V11l5.75 3.5V2.5H22v19z\"/><path d=\"M6 18.25h2M11 18.25h2M16 18.25h2\"/></svg>",
+        ["ruler"] = SvgHead + "<path d=\"M3.5 15.5 15.5 3.5l5 5-12 12z\"/><path d=\"M7.5 11.5 9.5 13.5M10.5 8.5l1.5 1.5M13.5 5.5l2 2\"/></svg>",
     };
+
+    // RegisterSvg ile uygulama genelinde verilen SVG simgeleri; aynı adlı font glifini de geçer.
+    private static readonly Dictionary<string, TwSvgIcon> RegisteredSvg = new Dictionary<string, TwSvgIcon>(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Adds an SVG icon for every theme (Lucide, Heroicons, Tabler files work as they are), or replaces a font icon of the same
+    /// name (<c>x</c>, <c>camera</c>) app-wide. Drawn in the text color where it is used. A theme's own
+    /// <see cref="TwTheme.SetSvgIcon"/> still wins.
+    /// </summary>
+    public static void RegisterSvg(string name, string svg)
+    {
+        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("The icon name cannot be empty.", nameof(name));
+        var icon = TwSvgIcon.Parse(svg);
+        lock (RegisteredSvg) RegisteredSvg[name] = icon;
+    }
+
+    private static float _weight = 1f;
+
+    /// <summary>
+    /// How bold every icon is drawn: 1 (default) as designed, up to 3. SVG icons scale their line width; font icons get an
+    /// outline of the extra width (they cannot get thinner than the font). Use it when the Fluent icons look thin next to
+    /// the application's own drawings.
+    /// </summary>
+    public static float Weight
+    {
+        get => _weight;
+        set => _weight = Math.Max(0.25f, Math.Min(3f, value));
+    }
+
+    private static float _scale = 1f;
+
+    /// <summary>The size of every icon relative to its box: 1 (default), 0.5 to 2. The icon stays centered.</summary>
+    public static float Scale
+    {
+        get => _scale;
+        set => _scale = Math.Max(0.5f, Math.Min(2f, value));
+    }
 
     private static Dictionary<string, TwSvgIcon>? _builtInSvg;
 
@@ -84,9 +123,16 @@ public static class TwIcons
     // Yerleşik SVG simgesi; Register ile aynı adla verilen glif onu geçer.
     internal static bool TryGetBuiltInSvg(string name, out TwSvgIcon? icon)
     {
+        lock (RegisteredSvg) if (RegisteredSvg.TryGetValue(name, out icon)) return true;
         icon = null;
         lock (Map) if (Map.ContainsKey(name)) return false;
         return BuiltInSvg.TryGetValue(name, out icon);
+    }
+
+    // RegisterSvg ile verilmiş mi (temanın glifini de geçer).
+    internal static bool IsRegisteredSvg(string name)
+    {
+        lock (RegisteredSvg) return RegisteredSvg.ContainsKey(name);
     }
 
     public static void Register(string name, char glyph)

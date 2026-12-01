@@ -240,11 +240,15 @@ public class TwChip : Control, ITwChrome, ITwCheckable
         return new Size(Math.Max(width, height), height);
     }
 
-    /// <summary>Height from an <c>h-*</c> class (device pixels); <c>null</c> = from the text and padding.</summary>
-    internal int? ClassHeight
+    /// <summary>
+    /// The height an <c>h-*</c> class gives the chip (device pixels); <c>null</c> = from the text and padding. Read it to size
+    /// other controls like the chips outside a <see cref="TwChipStrip"/>; it is set by the classes.
+    /// </summary>
+    [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public int? ClassHeight
     {
         get => _classHeight;
-        set
+        internal set
         {
             if (_classHeight == value) return;
             _classHeight = value;

@@ -26,17 +26,18 @@ internal static class TwIconRenderer
     public static bool DrawIcon(Graphics graphics, string? name, int emPixels, Rectangle bounds, Color color, TwTheme? theme = null)
     {
         theme ??= TwTheme.Current;
+        int scaled = Math.Max(1, (int)Math.Round(emPixels * TwIcons.Scale));
         if (theme.TryGetSvgIcon(name, out var svg))
         {
-            svg!.Draw(graphics, emPixels, bounds, color);
+            svg!.Draw(graphics, scaled, bounds, color, TwIcons.Weight);
             return true;
         }
         if (!theme.TryGetIcon(name, out var glyph)) return false;
-        Draw(graphics, glyph, theme.IconFontFamily, emPixels, bounds, color);
+        Draw(graphics, glyph, theme.IconFontFamily, scaled, bounds, color, TwIcons.Weight);
         return true;
     }
 
-    public static void Draw(Graphics graphics, char glyph, string fontFamily, int emPixels, Rectangle bounds, Color color)
+    public static void Draw(Graphics graphics, char glyph, string fontFamily, int emPixels, Rectangle bounds, Color color, float weight = 1f)
     {
         if (color.A == 0 || bounds.Width <= 0 || bounds.Height <= 0) return;
 
@@ -74,6 +75,10 @@ internal static class TwIconRenderer
             graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
             using (var brush = new SolidBrush(color))
                 graphics.FillPath(brush, path);
+            // Kalınlık: glifin çevresine fazlası kadar çizgi (24 px'lik tasarımda 1 birim = em / 24).
+            if (weight > 1.01f)
+                using (var pen = new Pen(color, (weight - 1f) * emPixels / 24f) { LineJoin = LineJoin.Round })
+                    graphics.DrawPath(pen, path);
             graphics.Restore(state);
         }
     }

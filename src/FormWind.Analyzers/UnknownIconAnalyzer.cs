@@ -37,7 +37,7 @@ public sealed class UnknownIconAnalyzer : DiagnosticAnalyzer
         "check", "chevron-down", "chevron-left", "chevron-right", "chevron-up", "clock", "copy", "cut", "download", "edit",
         "error", "external-link", "eye", "eye-off", "file", "filter", "flag", "folder", "folder-open", "fullscreen", "globe",
         "grid", "heart", "heart-filled", "help", "history", "home", "image", "info", "key", "link", "list", "location", "lock",
-        "mail", "map-pin", "menu", "minus", "moon", "more", "paste", "phone", "pin", "plus", "power", "print", "redo", "refresh",
+        "mail", "map-pin", "menu", "minus", "moon", "more", "paste", "phone", "pin", "plus", "power", "print", "redo", "refresh", "ruler",
         "save", "search", "send", "settings", "share", "shield", "sort", "star", "star-filled", "sun", "sync", "tag", "trash",
         "undo", "unlock", "upload", "user", "users", "warning", "x", "zoom-in", "zoom-out",
         "log-out", "sign-out", "sidebar", "panel-right", "wrench", "tool", "gauge", "paperclip",

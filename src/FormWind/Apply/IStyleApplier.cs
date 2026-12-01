@@ -42,6 +42,9 @@ public sealed class TwApplyContext
 
     /// <summary>Whether native scrollbars are darkened in dark mode too (<see cref="TailwindProvider.DarkScrollbars"/>).</summary>
     public bool DarkScrollbars { get; init; } = true;
+
+    // TailwindProvider.RescaleFontForms: AutoScaleMode.Font containers rescale to their font classes (before 0.2.0).
+    internal bool RescaleFontForms { get; init; }
 }
 
 /// <summary>

@@ -106,7 +106,7 @@ internal sealed class TwBinding
 
     public void Reparse(TwTheme theme)
     {
-        _parsed = theme.Parse(_owner.PreserveLayout ? TwLayoutClasses.Strip(Classes, theme) : Classes);
+        _parsed = theme.Parse(_owner.StripsLayout(_control) ? TwLayoutClasses.Strip(Classes, theme, _owner.PreserveFontSize) : Classes);
         if (_parsed.Unknown.Count > 0) _owner.ReportUnknown(_control, _parsed);
         // Bilinmeyen ikon adı hiçbir şey çizmez; sessiz kalmasın diye StyleError'a bildirilir.
         if (TwIcons.UnknownIconOf(_control, theme) is string icon)
@@ -159,6 +159,7 @@ internal sealed class TwBinding
         var context = new TwApplyContext(_parsed, state, scale, _owner.Theme, _original, _owner.IsDesignMode)
         {
             DarkScrollbars = _owner.DarkScrollbars,
+            RescaleFontForms = _owner.RescaleFontForms,
         };
         _applying = true;
         // Font, padding ve margin atamalarının her biri ebeveynin yerleşimini baştan çalıştırır (kardeş sayısıyla doğrusal).
@@ -213,6 +214,7 @@ internal sealed class TwBinding
         var context = new TwApplyContext(empty, _lastState, _lastScale > 0 ? _lastScale : 1f, _owner.Theme, _original, _owner.IsDesignMode)
         {
             DarkScrollbars = _owner.DarkScrollbars,
+            RescaleFontForms = _owner.RescaleFontForms,
         };
         _applying = true;
         try

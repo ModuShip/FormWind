@@ -17,6 +17,19 @@ public enum TwDialogKind
     None,
 }
 
+/// <summary>Where a <see cref="TwDialog"/> shows its title.</summary>
+public enum TwDialogTitle
+{
+    /// <summary>Only in the dialog, above the message; the window's title bar stays empty (default).</summary>
+    Body,
+
+    /// <summary>Only in the window's title bar, as <c>MessageBox</c> does.</summary>
+    Caption,
+
+    /// <summary>In both places (before 0.2.1).</summary>
+    Both,
+}
+
 public enum TwDialogButtons
 {
     Ok,
@@ -32,6 +45,9 @@ public sealed class TwDialogOptions
     public string Message { get; set; } = "";
     public TwDialogKind Kind { get; set; } = TwDialogKind.Info;
     public TwDialogButtons Buttons { get; set; } = TwDialogButtons.Ok;
+
+    /// <summary>Where the title is shown: above the message (default), in the title bar, or both.</summary>
+    public TwDialogTitle TitlePlacement { get; set; } = TwDialogTitle.Body;
 
     /// <summary>The button Enter presses (default: the first positive button).</summary>
     public DialogResult? DefaultResult { get; set; }
@@ -82,6 +98,8 @@ public sealed class TwDialogOptions
 /// if (TwDialog.Show(this, "Delete this order?", "Confirm delete", TwDialogKind.Warning, TwDialogButtons.YesNo, danger: true) == DialogResult.Yes) …
 /// </code>
 /// Button texts come from <see cref="TwTexts"/> and can be overridden with <see cref="Texts"/>. Esc cancels/answers no, Enter is the default button.
+/// <para><c>Show</c> and <c>Prompt</c> may be called from any thread, like <c>MessageBox.Show</c>: called off the UI thread they
+/// run on the owner's thread, and on a thread of their own when no owner is given.</para>
 /// </summary>
 public static class TwDialog
 {
@@ -151,16 +169,55 @@ public static class TwDialog
     {
         if (options is null) throw new ArgumentNullException(nameof(options));
         options.ShowInput = true;
-        using var dialog = Create(options, owner as Control);
-        var result = owner is null ? dialog.ShowDialog() : dialog.ShowDialog(owner);
-        return result == DialogResult.OK ? dialog.InputText : null;
+        return OnUiThread(owner, () =>
+        {
+            using var dialog = Create(options, owner as Control);
+            var result = owner is null ? dialog.ShowDialog() : dialog.ShowDialog(owner);
+            return result == DialogResult.OK ? dialog.InputText : null;
+        });
     }
 
     public static DialogResult Show(IWin32Window? owner, TwDialogOptions options)
     {
-        using var dialog = Create(options, owner as Control);
-        return owner is null ? dialog.ShowDialog() : dialog.ShowDialog(owner);
+        if (options is null) throw new ArgumentNullException(nameof(options));
+        return OnUiThread(owner, () =>
+        {
+            using var dialog = Create(options, owner as Control);
+            return owner is null ? dialog.ShowDialog() : dialog.ShowDialog(owner);
+        });
     }
+
+    /// <summary>
+    /// Runs <paramref name="show"/> where a form may be shown: on the owner's UI thread when called from another thread, else on
+    /// a new STA thread when the calling thread is not STA (a thread-pool worker without an owner), as <c>MessageBox</c> does.
+    /// </summary>
+    internal static T OnUiThread<T>(IWin32Window? owner, Func<T> show)
+    {
+        var target = owner as Control ?? (owner is not null ? Control.FromHandle(owner.Handle) : null);
+        if (target is { IsDisposed: false, IsHandleCreated: true } && target.InvokeRequired)
+            return (T)target.Invoke(show)!;
+        if (System.Threading.Thread.CurrentThread.GetApartmentState() == System.Threading.ApartmentState.STA) return show();
+
+        T result = default!;
+        Exception? error = null;
+        var thread = new System.Threading.Thread(() =>
+        {
+            try
+            {
+                result = show();
+            }
+            catch (Exception ex)
+            {
+                error = ex;
+            }
+        });
+        thread.SetApartmentState(System.Threading.ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        if (error is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error).Throw();
+        return result;
+    }
+
 
     /// <summary>Creates the dialog without showing it (for customization and tests).</summary>
     public static TwDialogForm Create(TwDialogOptions options, Control? owner = null)
@@ -182,7 +239,8 @@ public sealed class TwDialogForm : Form
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
         Font = new Font("Segoe UI", 9f);
-        Text = options.Title;
+        Text = options.TitlePlacement == TwDialogTitle.Body ? "" : options.Title;
+        AccessibleName = options.Title.Length > 0 ? options.Title : null;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = MinimizeBox = false;
         ShowInTaskbar = false;
@@ -217,7 +275,7 @@ public sealed class TwDialogForm : Form
 
         var texts = new TwPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
         body.Controls.Add(texts);
-        TitleLabel = new Label { AutoSize = true, Text = options.Title, Visible = options.Title.Length > 0 };
+        TitleLabel = new Label { AutoSize = true, Text = options.Title, Visible = options.Title.Length > 0 && options.TitlePlacement != TwDialogTitle.Caption };
         MessageLabel = new Label { AutoSize = true, Text = options.Message, MaximumSize = new Size(360, 0) };
         texts.Controls.Add(TitleLabel);
         texts.Controls.Add(MessageLabel);

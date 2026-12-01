@@ -7,9 +7,25 @@ using System.Windows.Forms;
 
 namespace FormWind;
 
+/// <summary>The <see cref="TwButton.PaintContent"/> event: the background and border are drawn, the text and icon are next.</summary>
+public sealed class TwButtonPaintEventArgs : PaintEventArgs
+{
+    public TwButtonPaintEventArgs(Graphics graphics, Rectangle clipRectangle, Rectangle contentBounds) : base(graphics, clipRectangle) =>
+        ContentBounds = contentBounds;
+
+    /// <summary>The area inside the padding, where the text and icon go.</summary>
+    public Rectangle ContentBounds { get; }
+
+    /// <summary>Set to skip FormWind's text and icon (the handler drew the content itself); the focus cue is still drawn.</summary>
+    public bool Handled { get; set; }
+}
+
 /// <summary>
-/// A button that paints its own background, corners and text. <see cref="ButtonBase.Image"/> is not drawn yet;
-/// the <c>Paint</c> event is not raised. While <see cref="IsBusy"/> a spinner turns before the text and clicks are ignored:
+/// A button that paints its own background, corners and text. <see cref="ButtonBase.Image"/> is not drawn yet; to draw
+/// content of your own, handle <see cref="PaintContent"/> (raised once the background and border are drawn) and read
+/// <see cref="IsHovered"/> / <see cref="IsPressed"/>. Overriding <c>OnPaint</c> works too; the <c>Paint</c> event is not
+/// raised. Outside its rounded corners it fills <see cref="SurroundColor"/> (the parent's color by default) or leaves them
+/// out of the window (<see cref="ClipCorners"/>). While <see cref="IsBusy"/> a spinner turns before the text and clicks are ignored:
 /// <code>
 /// await btnSave.RunBusyAsync(() => SaveAsync());   // same as: IsBusy = true; try { await SaveAsync(); } finally { IsBusy = false; }
 /// </code>
@@ -23,6 +39,161 @@ public class TwButton : Button, ITwChrome
     private TwIconPosition _iconPosition = TwIconPosition.Left;
     private int _iconSpacing = 8;
     private bool _busy;
+    private bool _hovered, _pressed;
+    private Color _surroundColor = Color.Empty;
+    private bool _clipCorners;
+    private PixelOffsetMode _edgeOffset = PixelOffsetMode.Half;
+    private TextFormatFlags _textFlags = TextFormatFlags.Default;
+
+    /// <summary>Raised after the background and border are drawn, before the text and icon (owner-drawn content).</summary>
+    public event EventHandler<TwButtonPaintEventArgs>? PaintContent;
+
+    /// <summary>The pointer is over the button.</summary>
+    [Browsable(false)]
+    public bool IsHovered => _hovered;
+
+    /// <summary>The left mouse button is held down on the button (or Space is down while it has focus).</summary>
+    [Browsable(false)]
+    public bool IsPressed => _pressed;
+
+    /// <summary>
+    /// The color painted outside the rounded corners; <see cref="Color.Empty"/> (default) = the parent's background. Give the
+    /// color of the surface really behind the button (a card it overlaps without being its child).
+    /// </summary>
+    [Category("FormWind"), Description("Color outside the rounded corners; empty = the parent's background.")]
+    public Color SurroundColor
+    {
+        get => _surroundColor;
+        set
+        {
+            _surroundColor = value;
+            Invalidate();
+        }
+    }
+
+    private bool ShouldSerializeSurroundColor() => !_surroundColor.IsEmpty;
+
+    private void ResetSurroundColor() => SurroundColor = Color.Empty;
+
+    /// <summary>
+    /// Cuts the rounded corners out of the button's window (a <c>Region</c>), so whatever is behind shows there, also a sibling
+    /// the button overlaps. The cut edge is not anti-aliased. A <c>Region</c> the application set itself is left alone.
+    /// </summary>
+    [Category("FormWind"), DefaultValue(false), Description("Cuts the rounded corners out of the window.")]
+    public bool ClipCorners
+    {
+        get => _clipCorners;
+        set
+        {
+            if (_clipCorners == value) return;
+            _clipCorners = value;
+            UpdateCornerRegion();
+            Invalidate();
+        }
+    }
+
+    /// <summary>
+    /// How the background and border are placed on the pixel grid: <see cref="PixelOffsetMode.Half"/> (default) lands edges
+    /// on whole pixels; <see cref="PixelOffsetMode.Default"/> gives the soft half-pixel edge of plain GDI+ drawing.
+    /// </summary>
+    [Category("FormWind"), DefaultValue(PixelOffsetMode.Half), Description("Pixel offset of the background and border edges.")]
+    public PixelOffsetMode EdgePixelOffset
+    {
+        get => _edgeOffset;
+        set
+        {
+            _edgeOffset = value;
+            Invalidate();
+        }
+    }
+
+    /// <summary>
+    /// Extra <see cref="System.Windows.Forms.TextFormatFlags"/> for the text (e.g. <c>NoPadding</c> to match a label drawn with
+    /// <c>TextRenderer</c> and <c>NoPadding</c>); combined with the alignment FormWind derives from <c>TextAlign</c>.
+    /// </summary>
+    [Category("FormWind"), DefaultValue(TextFormatFlags.Default), Description("Extra TextRenderer flags for the text.")]
+    public TextFormatFlags TextFlags
+    {
+        get => _textFlags;
+        set
+        {
+            _textFlags = value;
+            Invalidate();
+        }
+    }
+
+    protected override void OnMouseEnter(EventArgs e)
+    {
+        _hovered = true;
+        base.OnMouseEnter(e);
+    }
+
+    protected override void OnMouseLeave(EventArgs e)
+    {
+        _hovered = false;
+        _pressed = false;
+        base.OnMouseLeave(e);
+    }
+
+    protected override void OnMouseDown(MouseEventArgs mevent)
+    {
+        if (mevent.Button == MouseButtons.Left) _pressed = true;
+        base.OnMouseDown(mevent);
+    }
+
+    protected override void OnMouseUp(MouseEventArgs mevent)
+    {
+        if (mevent.Button == MouseButtons.Left) _pressed = false;
+        base.OnMouseUp(mevent);
+    }
+
+    protected override void OnKeyDown(KeyEventArgs kevent)
+    {
+        if (kevent.KeyCode == Keys.Space) _pressed = true;
+        base.OnKeyDown(kevent);
+    }
+
+    protected override void OnKeyUp(KeyEventArgs kevent)
+    {
+        if (kevent.KeyCode == Keys.Space) _pressed = false;
+        base.OnKeyUp(kevent);
+    }
+
+    protected override void OnLostFocus(EventArgs e)
+    {
+        _pressed = false;
+        base.OnLostFocus(e);
+    }
+
+    protected override void OnSizeChanged(EventArgs e)
+    {
+        base.OnSizeChanged(e);
+        if (_clipCorners) UpdateCornerRegion();
+    }
+
+    // Yalnızca kendi verdiği bölgeyi değiştirir ve atar; uygulamanın atadığı Region'a dokunmaz.
+    private void UpdateCornerRegion()
+    {
+        var old = Region;
+        if (old != null && !_ownRegion) return;
+        float radius = TwPainter.EffectiveRadius(_chrome.Radius, Size);
+        if (!_clipCorners || radius <= 0.5f || Width <= 0 || Height <= 0)
+        {
+            _ownRegion = false;
+            if (old != null)
+            {
+                Region = null;
+                old.Dispose();
+            }
+            return;
+        }
+        using var path = TwPainter.CreateRoundedRect(new RectangleF(0, 0, Width, Height), radius);
+        _ownRegion = true;
+        Region = new Region(path);
+        old?.Dispose();
+    }
+
+    private bool _ownRegion;
 
     protected override void OnGotFocus(EventArgs e)
     {
@@ -198,16 +369,20 @@ public class TwButton : Button, ITwChrome
     void ITwChrome.SetChrome(TwChrome chrome)
     {
         if (_chrome.Equals(chrome)) return;
+        bool radiusChanged = _chrome.Radius != chrome.Radius;
         _chrome = chrome;
+        if (radiusChanged && _clipCorners) UpdateCornerRegion();
         Invalidate();
     }
 
     protected override void OnPaint(PaintEventArgs e)
     {
         var graphics = e.Graphics;
-        TwPainter.PaintParentBackground(this, graphics);
-        TwPainter.FillSurface(graphics, ClientRectangle, _chrome.Radius, BackColor, _chrome.Gradient);
-        TwPainter.StrokeChrome(graphics, ClientRectangle, _chrome);
+        if (_surroundColor.IsEmpty || _surroundColor.A < 255) TwPainter.PaintParentBackground(this, graphics);
+        if (!_surroundColor.IsEmpty && _surroundColor.A > 0)
+            using (var surround = new SolidBrush(_surroundColor)) graphics.FillRectangle(surround, ClientRectangle);
+        TwPainter.FillSurface(graphics, ClientRectangle, _chrome.Radius, BackColor, _chrome.Gradient, _edgeOffset);
+        TwPainter.StrokeChrome(graphics, ClientRectangle, _chrome, _edgeOffset);
 
         var textBounds = new Rectangle(
             Padding.Left,
@@ -215,7 +390,18 @@ public class TwButton : Button, ITwChrome
             Math.Max(0, Width - Padding.Horizontal),
             Math.Max(0, Height - Padding.Vertical));
 
-        var flags = TwPainter.ToTextFormatFlags(TextAlign);
+        if (PaintContent is { } paintContent)
+        {
+            var args = new TwButtonPaintEventArgs(graphics, e.ClipRectangle, textBounds);
+            paintContent(this, args);
+            if (args.Handled)
+            {
+                PaintFocus(graphics);
+                return;
+            }
+        }
+
+        var flags = TwPainter.ToTextFormatFlags(TextAlign) | _textFlags;
         if (!HasGlyph && (WordWrap || Text.IndexOf('\n') >= 0))
             flags = (flags & ~(TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis)) | TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl;
         if (TwRtl.NeedsMirroring(this)) flags = TwRtl.Mirror(flags);
@@ -227,6 +413,11 @@ public class TwButton : Button, ITwChrome
         else
             TextRenderer.DrawText(graphics, Text, Font, textBounds, TwDisabledText.TextColor(this), flags);
 
+        PaintFocus(graphics);
+    }
+
+    private void PaintFocus(Graphics graphics)
+    {
         if (Focused && _focusVisible)
         {
             var inset = (int)Math.Ceiling(TwPainter.EffectiveRadius(_chrome.Radius, Size) / 2) + 3;

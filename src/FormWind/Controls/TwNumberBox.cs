@@ -6,8 +6,19 @@ using System.Windows.Forms;
 
 namespace FormWind;
 
+/// <summary>Where a <see cref="TwNumberBox"/> puts its buttons.</summary>
+public enum TwNumberBoxLayout
+{
+    /// <summary>▲ and ▼ stacked on the right (default).</summary>
+    Spin,
+
+    /// <summary>− on the left, + on the right and the value centered between them ("− 12 +"); with <c>rounded-full</c> a pill.</summary>
+    Stepper,
+}
+
 /// <summary>
-/// Number box: a <see cref="TwTextBox"/> with up/down buttons on the right. Holding a button repeats; ↑/↓ and the mouse wheel
+/// Number box: a <see cref="TwTextBox"/> with up/down buttons on the right (or − and + on both sides with
+/// <see cref="ButtonLayout"/> = <see cref="TwNumberBoxLayout.Stepper"/>). Holding a button repeats; ↑/↓ and the mouse wheel
 /// change the value too. The text is validated on focus loss or Enter and clamped to <see cref="Minimum"/>–<see cref="Maximum"/>.
 /// Styled with TwTextBox classes such as <c>input</c>.
 /// </summary>
@@ -25,6 +36,41 @@ public class TwNumberBox : TwTextBox
     private int _decimalPlaces;
     private int _repeatDirection;
     private bool _updating;
+    private TwNumberBoxLayout _buttonLayout;
+    private string? _format;
+
+    /// <summary>
+    /// <see cref="TwNumberBoxLayout.Spin"/> (▲▼ on the right, default) or <see cref="TwNumberBoxLayout.Stepper"/> (− value +,
+    /// the value centered). <see cref="Increment"/> is the step of both.
+    /// </summary>
+    [Category("Appearance"), DefaultValue(TwNumberBoxLayout.Spin)]
+    public TwNumberBoxLayout ButtonLayout
+    {
+        get => _buttonLayout;
+        set
+        {
+            if (_buttonLayout == value) return;
+            _buttonLayout = value;
+            InnerTextBox.TextAlign = value == TwNumberBoxLayout.Stepper ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+            PerformLayout();
+            Invalidate();
+        }
+    }
+
+    /// <summary>
+    /// A .NET numeric format for the shown value (<c>"0.0 'mm'"</c>, <c>"P0"</c>); <c>null</c> (default) = <c>N</c> with
+    /// <see cref="DecimalPlaces"/>. Typed text is read back ignoring the format's own letters (the unit).
+    /// </summary>
+    [Category("Data"), DefaultValue(null)]
+    public string? Format
+    {
+        get => _format;
+        set
+        {
+            _format = string.IsNullOrEmpty(value) ? null : value;
+            UpdateText();
+        }
+    }
 
     public TwNumberBox()
     {
@@ -101,14 +147,19 @@ public class TwNumberBox : TwTextBox
         }
     }
 
-    private int StepperWidth => (int)Math.Round(22 * TwDpi.DeviceDpi(this) / 96f);
+    // Stepper düzeninde düğmeler kare (kutunun yüksekliği kadar, en az 24 px).
+    private int StepperWidth => _buttonLayout == TwNumberBoxLayout.Stepper
+        ? Math.Max((int)Math.Round(24 * TwDpi.DeviceDpi(this) / 96f), Height - BorderInsets().Vertical)
+        : (int)Math.Round(22 * TwDpi.DeviceDpi(this) / 96f);
 
-    /// <summary>The text box is placed to the left of the buttons.</summary>
+    /// <summary>The text box is placed to the left of the buttons (between them with <see cref="TwNumberBoxLayout.Stepper"/>).</summary>
     public override Rectangle DisplayRectangle
     {
         get
         {
             var rect = base.DisplayRectangle;
+            if (_buttonLayout == TwNumberBoxLayout.Stepper)
+                return new Rectangle(rect.X + StepperWidth, rect.Y, Math.Max(0, rect.Width - 2 * StepperWidth), rect.Height);
             return new Rectangle(rect.X, rect.Y, Math.Max(0, rect.Width - StepperWidth), rect.Height);
         }
     }
@@ -116,8 +167,32 @@ public class TwNumberBox : TwTextBox
     /// <summary>Converts the text to a value (current culture); if invalid the previous value is written back.</summary>
     public void Commit()
     {
-        if (decimal.TryParse(InnerTextBox.Text, NumberStyles.Number, CultureInfo.CurrentCulture, out var parsed)) Value = parsed;
+        if (TryParse(InnerTextBox.Text, out var parsed)) Value = parsed;
         else UpdateText();
+    }
+
+    // Biçimin birimi ve yüzde işareti gibi sayı dışı karakterler atılarak okunur.
+    private bool TryParse(string text, out decimal value)
+    {
+        var culture = CultureInfo.CurrentCulture;
+        // "%" biçiminde gösterilen değer yüzde olarak okunur: "50" ve "50 %" ikisi de 0,5.
+        bool percent = _format is { } format && (format.IndexOf('%') >= 0 || format.StartsWith("P", StringComparison.OrdinalIgnoreCase));
+        if (decimal.TryParse(text, NumberStyles.Number, culture, out value))
+        {
+            if (percent) value /= 100m;
+            return true;
+        }
+        var number = culture.NumberFormat;
+        var kept = new System.Text.StringBuilder();
+        foreach (char c in text)
+        {
+            if (char.IsDigit(c) || number.NumberDecimalSeparator.IndexOf(c) >= 0 || number.NumberGroupSeparator.IndexOf(c) >= 0
+                || number.NegativeSign.IndexOf(c) >= 0)
+                kept.Append(c);
+        }
+        if (!decimal.TryParse(kept.ToString(), NumberStyles.Number, culture, out value)) return false;
+        if (percent) value /= 100m;
+        return true;
     }
 
     /// <summary>Changes the value by <paramref name="direction"/> × <see cref="Increment"/>.</summary>
@@ -168,6 +243,11 @@ public class TwNumberBox : TwTextBox
         var color = Enabled ? ForeColor : Color.FromArgb(128, ForeColor);
         var line = BorderColor.IsEmpty ? Color.FromArgb(60, color) : BorderColor;
         if (ArrowColor is Color arrowColor) color = Enabled ? arrowColor : Color.FromArgb(128 * arrowColor.A / 255, arrowColor);
+        if (_buttonLayout == TwNumberBoxLayout.Stepper)
+        {
+            PaintStepper(e.Graphics, color);
+            return;
+        }
         using (var pen = new Pen(line))
             e.Graphics.DrawLine(pen, stepper.Left, stepper.Top + 4, stepper.Left, stepper.Bottom - 4);
 
@@ -177,12 +257,39 @@ public class TwNumberBox : TwTextBox
         TwIconRenderer.DrawIcon(e.Graphics, "chevron-down", em, new Rectangle(stepper.X, stepper.Y + half, stepper.Width, stepper.Height - half), color);
     }
 
-    protected override void OnMouseDown(MouseEventArgs e)
+    // − solda, + sağda; kenarlıkla çizilmiş kutuda değerden ince çizgilerle ayrılır.
+    private void PaintStepper(Graphics graphics, Color color)
+    {
+        var minus = MinusBounds();
+        var plus = StepperBounds();
+        int em = ArrowSize ?? TwIconRenderer.EmPixels(Math.Max(6f, Font.SizeInPoints * 0.9f), TwDpi.DeviceDpi(this));
+        var faded = Color.FromArgb(color.A * 2 / 5, color);
+        TwIconRenderer.DrawIcon(graphics, "minus", em, minus, _value > _minimum ? color : faded);
+        TwIconRenderer.DrawIcon(graphics, "plus", em, plus, _value < _maximum ? color : faded);
+    }
+
+    private Rectangle MinusBounds()
+    {
+        var border = BorderInsets();
+        return new Rectangle(border.Left, border.Top, StepperWidth, Math.Max(0, Height - border.Vertical));
+    }
+
+    // Tıklanan noktanın yönü: +1 artır, -1 azalt, 0 düğme değil.
+    private int DirectionAt(Point point)
     {
         var stepper = StepperBounds();
-        if (e.Button == MouseButtons.Left && stepper.Contains(e.Location))
+        if (_buttonLayout == TwNumberBoxLayout.Stepper)
+            return stepper.Contains(point) ? 1 : MinusBounds().Contains(point) ? -1 : 0;
+        if (!stepper.Contains(point)) return 0;
+        return point.Y < stepper.Top + stepper.Height / 2 ? 1 : -1;
+    }
+
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        int direction = DirectionAt(e.Location);
+        if (e.Button == MouseButtons.Left && direction != 0)
         {
-            _repeatDirection = e.Y < stepper.Top + stepper.Height / 2 ? 1 : -1;
+            _repeatDirection = direction;
             Step(_repeatDirection);
             _repeat.Interval = 400; // ilk tekrar gecikmesi
             _repeat.Start();
@@ -201,7 +308,7 @@ public class TwNumberBox : TwTextBox
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
-        Cursor = StepperBounds().Contains(e.Location) ? Cursors.Default : Cursors.IBeam;
+        Cursor = DirectionAt(e.Location) != 0 ? Cursors.Default : Cursors.IBeam;
     }
 
     protected override void Dispose(bool disposing)
@@ -234,7 +341,7 @@ public class TwNumberBox : TwTextBox
         _updating = true;
         try
         {
-            InnerTextBox.Text = _value.ToString("N" + _decimalPlaces.ToString(CultureInfo.InvariantCulture), CultureInfo.CurrentCulture);
+            InnerTextBox.Text = _value.ToString(_format ?? "N" + _decimalPlaces.ToString(CultureInfo.InvariantCulture), CultureInfo.CurrentCulture);
         }
         finally
         {

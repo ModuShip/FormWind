@@ -61,6 +61,8 @@ internal sealed class TwTabColors
 /// <c>menu:</c> and <c>item:</c> classes; with <see cref="Overflow"/> = <see cref="TwTabOverflow.Scroll"/> the strip scrolls
 /// instead. <c>&amp;</c> in a tab's text marks its Alt shortcut, as on a
 /// Label; set <see cref="UseMnemonic"/> to <c>false</c> to draw it as text ("Parts &amp; cost").
+/// A tab can carry a status dot before its text (<see cref="SetTabDot"/>) and a faint count after it (<see cref="SetTabBadge"/>,
+/// in <see cref="BadgeForeColor"/>), as a segmented filter "● Açık 12" does.
 /// </summary>
 [ToolboxItem(true)]
 [DefaultEvent(nameof(SelectedIndexChanged))]
@@ -103,6 +105,108 @@ public class TwTabStrip : Control, ITwChrome, ITwTimed
 
     // Odak halkası yalnızca odak klavyeyle geldiyse çizilir (bkz. TwFocusVisible).
     private bool _focusVisible;
+
+    // Sekme başına renkli nokta ve soluk sayı (SetTabDot / SetTabBadge); sıra Tabs'taki sırayla eşleşir.
+    private readonly Dictionary<int, Color> _dots = new Dictionary<int, Color>();
+    private readonly Dictionary<int, string> _badges = new Dictionary<int, string>();
+    private Color _badgeForeColor = Color.Empty;
+    private const int DotSide = 8;
+    private const int DecorationGap = 6;
+    private const float BadgeFade = 0.55f;
+
+    /// <summary>
+    /// Gives the tab at <paramref name="index"/> a small colored dot before its text (a status color);
+    /// <see cref="Color.Empty"/> removes it. Kept by index: set the dots again after reordering <see cref="Tabs"/>.
+    /// </summary>
+    public void SetTabDot(int index, Color color)
+    {
+        if (index < 0) throw new ArgumentOutOfRangeException(nameof(index));
+        if (color.IsEmpty) _dots.Remove(index);
+        else _dots[index] = color;
+        Relayout();
+    }
+
+    /// <summary>The dot color of the tab at <paramref name="index"/>; <see cref="Color.Empty"/> when it has none.</summary>
+    public Color GetTabDot(int index) => _dots.TryGetValue(index, out var color) ? color : Color.Empty;
+
+    /// <summary>
+    /// Gives the tab at <paramref name="index"/> a faint count after its text ("Açık 12"); <c>null</c> or empty removes it.
+    /// Drawn in <see cref="BadgeForeColor"/>. Kept by index like <see cref="SetTabDot"/>.
+    /// </summary>
+    public void SetTabBadge(int index, string? badge)
+    {
+        if (index < 0) throw new ArgumentOutOfRangeException(nameof(index));
+        if (string.IsNullOrEmpty(badge)) _badges.Remove(index);
+        else _badges[index] = badge!;
+        Relayout();
+    }
+
+    /// <summary>The count text of the tab at <paramref name="index"/>; <c>null</c> when it has none.</summary>
+    public string? GetTabBadge(int index) => _badges.TryGetValue(index, out var badge) ? badge : null;
+
+    /// <summary>Color of the counts (<see cref="SetTabBadge"/>); <see cref="Color.Empty"/> (default) = the tab's text color, faded.</summary>
+    [Category("Appearance")]
+    public Color BadgeForeColor
+    {
+        get => _badgeForeColor;
+        set
+        {
+            _badgeForeColor = value;
+            Invalidate();
+        }
+    }
+
+    private bool ShouldSerializeBadgeForeColor() => !_badgeForeColor.IsEmpty;
+
+    private void ResetBadgeForeColor() => BadgeForeColor = Color.Empty;
+
+    // Metnin yanındaki süslerin genişliği (nokta + boşluk, boşluk + sayı).
+    private int DecorationWidth(int index, Font font)
+    {
+        int width = 0;
+        if (_dots.ContainsKey(index)) width += Scale(DotSide) + Scale(DecorationGap);
+        if (_badges.TryGetValue(index, out var badge))
+            width += Scale(DecorationGap) + TextRenderer.MeasureText(badge, font, Size.Empty, TextFlags).Width;
+        return width;
+    }
+
+    // Nokta, metin ve sayı sekmenin ortasında yan yana.
+    private void DrawTabContent(Graphics g, int index, Rectangle area, Font font, Color color, TextFormatFlags flags)
+    {
+        bool hasDot = _dots.TryGetValue(index, out var dot);
+        bool hasBadge = _badges.TryGetValue(index, out var badge);
+        if (!hasDot && !hasBadge)
+        {
+            TextRenderer.DrawText(g, _tabs[index], font, area, color, flags);
+            return;
+        }
+        var plain = flags & ~(TextFormatFlags.HorizontalCenter | TextFormatFlags.Right);
+        int textWidth = TextRenderer.MeasureText(g, _tabs[index], font, Size.Empty, TextFlags).Width;
+        int badgeWidth = hasBadge ? TextRenderer.MeasureText(g, badge, font, Size.Empty, TextFlags).Width : 0;
+        int dotSide = Scale(DotSide), gap = Scale(DecorationGap);
+        int total = textWidth + (hasDot ? dotSide + gap : 0) + (hasBadge ? gap + badgeWidth : 0);
+        bool rtl = TwRtl.NeedsMirroring(this);
+        int x = area.X + (area.Width - total) / 2;
+        // Sağdan sola düzende sıra aynalanır: sayı solda, nokta sağda.
+        int dotX = rtl ? x + total - dotSide : x;
+        int textX = rtl ? x + (hasBadge ? badgeWidth + gap : 0) : x + (hasDot ? dotSide + gap : 0);
+        int badgeX = rtl ? x : textX + textWidth + gap;
+        if (hasDot)
+        {
+            var circle = new Rectangle(dotX, area.Y + (area.Height - dotSide) / 2, dotSide, dotSide);
+            var state = g.Save();
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var brush = new SolidBrush(Enabled ? dot : Color.FromArgb(128, dot))) g.FillEllipse(brush, circle);
+            g.Restore(state);
+        }
+        TextRenderer.DrawText(g, _tabs[index], font, new Rectangle(textX, area.Y, textWidth, area.Height), color, plain);
+        if (hasBadge)
+        {
+            var badgeColor = _badgeForeColor.IsEmpty ? Color.FromArgb((int)(color.A * BadgeFade), color) : _badgeForeColor;
+            if (!Enabled) badgeColor = Color.FromArgb(badgeColor.A / 2, badgeColor);
+            TextRenderer.DrawText(g, badge, font, new Rectangle(badgeX, area.Y, badgeWidth, area.Height), badgeColor, plain);
+        }
+    }
 
     public TwTabStrip()
     {
@@ -680,7 +784,7 @@ public class TwTabStrip : Control, ITwChrome, ITwTimed
             if (!Enabled) color = Color.FromArgb(128, color);
             var text = new Rectangle(bounds.X, bounds.Y, bounds.Width,
                 _variant == TwTabVariant.Underline ? bounds.Height - Scale(2) : bounds.Height);
-            TextRenderer.DrawText(g, _tabs[i], FontFor(i), text, color, flags);
+            DrawTabContent(g, i, text, FontFor(i), color, flags);
         }
 
         if (Focused && _focusVisible && _selectedIndex < _bounds.Count)
@@ -765,7 +869,8 @@ public class TwTabStrip : Control, ITwChrome, ITwTimed
     private Size MeasureTab(int index)
     {
         var font = _colors.ActiveWeight is int weight ? TwFonts.Create(new TwStyle { FontWeight = weight }, Font, TwTheme.Current) : Font;
-        return TextRenderer.MeasureText(_tabs[index], font, Size.Empty, TextFlags);
+        var size = TextRenderer.MeasureText(_tabs[index], font, Size.Empty, TextFlags);
+        return new Size(size.Width + DecorationWidth(index, font), size.Height);
     }
 
     private void EnsureLayout()

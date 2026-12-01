@@ -49,7 +49,7 @@ internal sealed class TwSvgIcon
     }
 
     /// <summary>Draws the icon in a square box of <paramref name="emPixels"/>, centered in <paramref name="bounds"/>.</summary>
-    public void Draw(Graphics graphics, int emPixels, Rectangle bounds, Color color)
+    public void Draw(Graphics graphics, int emPixels, Rectangle bounds, Color color, float weight = 1f)
     {
         if (color.A == 0 || emPixels <= 0 || ViewBox.Width <= 0 || ViewBox.Height <= 0) return;
         float scale = emPixels / Math.Max(ViewBox.Width, ViewBox.Height);
@@ -75,7 +75,7 @@ internal sealed class TwSvgIcon
             }
             if (shape.Paint.Stroke && shape.Paint.StrokeWidth > 0)
             {
-                using var pen = new Pen(color, Math.Max(0.75f, shape.Paint.StrokeWidth * scale))
+                using var pen = new Pen(color, Math.Max(0.75f, shape.Paint.StrokeWidth * scale * weight))
                 {
                     StartCap = shape.Paint.LineCap,
                     EndCap = shape.Paint.LineCap,

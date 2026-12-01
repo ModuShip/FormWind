@@ -46,8 +46,13 @@ public static partial class TwGrid
     /// plain text, its list does not open, and editing it is cancelled (FormWind cancels <c>CellBeginEdit</c>); the other
     /// cells of the row stay editable. Combines with <see cref="SetRowLock"/> and <see cref="TwSelectColumn.LockedFor"/>.
     /// <c>null</c> removes the lock.
+    /// <para>Cells of other columns (a plain <see cref="DataGridViewTextBoxColumn"/>, a check box column) keep their own drawing,
+    /// but editing a locked one is cancelled the same way. The empty new row of <c>AllowUserToAddRows</c> is asked too, with
+    /// its index (<c>grid.NewRowIndex</c>); a rule that only applies to existing records leaves it out with
+    /// <c>grid.Rows[row].IsNewRow</c>, or reads the row's data, which is empty there.</para>
     /// <code>
-    /// TwGrid.SetCellLock(grid, (row, column) => column == codeColumn.Index &amp;&amp; !IsNewRecord(grid.Rows[row]));
+    /// // The code can only be typed in a new row; the description stays editable everywhere.
+    /// TwGrid.SetCellLock(grid, (row, column) => column == codeColumn.Index &amp;&amp; !grid.Rows[row].IsNewRow);
     /// </code>
     /// </summary>
     public static void SetCellLock(DataGridView grid, Func<int, int, bool>? locked)

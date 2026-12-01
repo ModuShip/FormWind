@@ -5,6 +5,56 @@ All notable changes to FormWind are documented in this file. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `TwAutoTheme.RescaleFontForms` / `TailwindProvider.RescaleFontForms`: `AutoScaleMode.Font` forms are rescaled to their
+  font classes again, as before 0.2.0 (window sizes as in 0.1.x).
+- `TailwindProvider.PreserveFontSize` / `TwAutoTheme.PreserveFontSize` (default `true`): with `PreserveLayout`, `false`
+  lets `text-sm` / `text-[12px]` apply while bounds and spacing stay. `SetClasses(control, classes, applyLayout: true)`
+  applies one control's size and spacing classes although `PreserveLayout` is on (controls built in code).
+- `TwPopover`: `DropDown` is public; `CornerRadius` (default: the content `TwPanel`'s, so a rounded card no longer sits in a
+  square gray window); `ShowArrow` / `ArrowSize` point at the anchor; `UpdatePosition()`, also called when the content
+  grows while open. The window's background is the content's color.
+- `TwConfirmPopover`: title, message and Cancel / confirm next to a control (`Confirmed`, `Cancelled`, `Danger`; Enter
+  confirms, Esc cancels).
+- `TwInfoTip.Trigger` (`HoverAndClick`, `Click`), `ShowArrow` and `IconStyle` (`Outline`, `Filled`).
+- `TwDialogOptions.TitlePlacement` (`Body`, `Caption`, `Both`).
+- `TwCaptionButtons`: `MinimizeEnabled`, `MaximizeEnabled`, `DotGlyphs` (`OnHover`, `Always`, `Never`), `DotBorderColor`,
+  `InactiveDotColor` and tool tips (`ShowToolTips`, texts `TwTexts.Minimize` / `Maximize` / `Restore`).
+- `TwButton`: `PaintContent` event (after the background, before the text; `Handled` skips the text), `IsHovered`,
+  `IsPressed`, `SurroundColor` (the color outside the corners), `ClipCorners` (corners cut out of the window),
+  `EdgePixelOffset` (`PixelOffsetMode.Default` for the soft half-pixel GDI+ edge) and `TextFlags` (extra
+  `TextFormatFlags`, e.g. `NoPadding`).
+- `TwSelect` data binding with the ComboBox names: `DataSource`, `DisplayMember`, `ValueMember`, `SelectedValue`,
+  `SelectedValueChanged`, plus `SelectedDataItem` and `IndexOfValue`.
+- `TwTabStrip.SetTabDot` / `SetTabBadge` (a status dot and a faint count per tab) and `BadgeForeColor`.
+- `TwNumberBox.ButtonLayout = TwNumberBoxLayout.Stepper` ("− 12 +") and `Format` (`"0.0 'mm'"`).
+- `TwStepDots`: step dots for a wizard or carousel.
+- `TwIcons.RegisterSvg` (an SVG icon for every theme, also replacing a font icon), `TwIcons.Weight` and `TwIcons.Scale`;
+  a `ruler` icon.
+- `TwNativeCorners.SetBorderColor(form, color)`: Windows 11's window border color (`DWMWA_BORDER_COLOR`).
+- `TwChip.ClassHeight` is public (read only), as documented.
+
+### Changed
+
+- **Breaking:** `TwDialog` shows its title once, above the message; the window's title bar stays empty. Set
+  `TitlePlacement = TwDialogTitle.Both` for the 0.2.0 look or `Caption` for the `MessageBox` one.
+- `TwDialog.Show` and `Prompt` can be called from any thread, like `MessageBox.Show`: they run on the owner's UI thread,
+  or on an STA thread of their own when no owner is given.
+- `TwChipStrip` keeps the `Margin` set on a child that is not a `TwChip` (a "Tags:" label): added to `Gap` beside it and
+  moving it within the row. Chips still only use `Gap`.
+- A `TwPopover` whose anchor is on no screen (a form parked outside the screens) opens next to the anchor instead of
+  being pulled to the corner of the nearest screen. `Opening` sees the new anchor in `Anchor`.
+- `TwInfoTip` keeps the card's own font (`Card.Font`, `text-*` classes) and padding (`Card.Padding`, `p-*`), and measures
+  the card with them.
+
+### Fixed
+
+- A hover anchor the pointer reached while another drop-down was open (a `TwSelect` list, a context menu) did not open its
+  card until the mouse moved again; it now starts its delay when the drop-down closes.
+- `TwCaptionButtons` with `BackColor = Transparent` painted a box of the parent's color over a gradient title bar.
+- `TwOffscreen.Render` with `ExpandToOwned` made a huge picture when an owned window was far from the parked form.
+
 ## [0.2.0] - 2026-11-30
 
 ### Added
@@ -46,9 +96,13 @@ All notable changes to FormWind are documented in this file. The format follows
   gets smaller by the caption's height instead of the content growing by it (31 px at 100 %), and the form gets its
   `Resize`. Remove workarounds that shrink the window yourself (`AdjustWindowRectEx` in `Load`), or the window ends up
   31 px too short; `KeepClientSize = false` keeps the old behavior.
-- Font classes on an `AutoScaleMode.Font` form (or UserControl) no longer make WinForms rescale it and its children to
-  the new font at run time; the Designer's sizes stay, so layout classes do not have to be turned off for it. A DPI
-  scaling still pending is kept. In the Designer the font is still given the WinForms way, with the trace warning.
+- **Breaking:** font classes on an `AutoScaleMode.Font` form (or UserControl) no longer make WinForms rescale it and its
+  children to the new font at run time; the Designer's sizes stay, so layout classes do not have to be turned off for it.
+  Windows sizes change (a 920 × 679 form can open at 791 × 633); code that relies on the old size (fixed `Location`,
+  saved window sizes) needs a look. A DPI scaling still pending is kept. In the Designer the font is still given the
+  WinForms way, with the trace warning. 0.2.1 adds `TwAutoTheme.RescaleFontForms` for the old behavior.
+- **Upgrade note:** `AssemblyVersion` is now 0.2.0.0. In `packages.config` projects updated by hand, change
+  `<Reference Include="FormWind, Version=0.1.10.0, …">` in the .csproj too (the NuGet client does it for you).
 
 ### Fixed
 

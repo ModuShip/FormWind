@@ -166,6 +166,30 @@ public static class TwAutoTheme
         set => _preserveLayout = value;
     }
 
+    private static volatile bool _preserveFontSize = true;
+
+    /// <summary>
+    /// Gives every form styled from now on <see cref="TailwindProvider.PreserveFontSize"/> (default <c>true</c>): with
+    /// <see cref="PreserveLayout"/>, <c>false</c> lets the font size classes apply while bounds and spacing stay.
+    /// </summary>
+    public static bool PreserveFontSize
+    {
+        get => _preserveFontSize;
+        set => _preserveFontSize = value;
+    }
+
+    private static volatile bool _rescaleFontForms;
+
+    /// <summary>
+    /// Gives every form styled from now on <see cref="TailwindProvider.RescaleFontForms"/>: <c>AutoScaleMode.Font</c> forms
+    /// are rescaled by WinForms to their font classes again, as before 0.2.0 (their window size follows the new font).
+    /// </summary>
+    public static bool RescaleFontForms
+    {
+        get => _rescaleFontForms;
+        set => _rescaleFontForms = value;
+    }
+
     /// <summary>The provider <see cref="TwAutoTheme"/> gave <paramref name="form"/>; <c>null</c> if it has none.</summary>
     public static TailwindProvider? GetProvider(Form form)
     {
@@ -210,7 +234,13 @@ public static class TwAutoTheme
         if (form.IsDisposed || !form.TopLevel || form.IsMdiChild || HasOwnProvider(form)) return;
         if (Filter is { } filter && !filter(form)) return;
 
-        var provider = new TailwindProvider { DarkMode = dark, PreserveLayout = _preserveLayout };
+        var provider = new TailwindProvider
+        {
+            DarkMode = dark,
+            PreserveLayout = _preserveLayout,
+            PreserveFontSize = _preserveFontSize,
+            RescaleFontForms = _rescaleFontForms,
+        };
         lock (Gate) Providers[form] = provider;
         form.Disposed += (_, _) =>
         {

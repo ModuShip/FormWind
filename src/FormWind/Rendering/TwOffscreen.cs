@@ -17,7 +17,9 @@ public sealed class TwOffscreenOptions
 
     /// <summary>
     /// Makes the picture as large as the form and the owned windows together; by default the picture is the form's size and
-    /// owned windows are clipped to it. Areas no window covers stay <see cref="Background"/>.
+    /// owned windows are clipped to it. Areas no window covers stay <see cref="Background"/>. Owned windows far from the form
+    /// (a popup that Windows pulled onto a screen while the form is parked outside every screen) are left out, so the
+    /// picture does not grow to the distance between them.
     /// </summary>
     public bool ExpandToOwned { get; set; }
 
@@ -126,6 +128,8 @@ public static class TwOffscreen
             if (Control.FromHandle(window.Handle) is { } control) TwCapture.RepaintNow(control);
         Application.DoEvents();
 
+        // Formun yanında olmayan sahipli pencereler (park edilmiş formun ekrana çekilmiş açılır penceresi) resme girmez.
+        windows.RemoveAll(window => !IsNear(window.Bounds, main));
         var canvas = main;
         if (options.ExpandToOwned) foreach (var window in windows) canvas = Rectangle.Union(canvas, window.Bounds);
         var result = new Bitmap(Math.Max(1, canvas.Width), Math.Max(1, canvas.Height), PixelFormat.Format32bppArgb);
@@ -135,6 +139,14 @@ public static class TwOffscreen
         DrawWindow(g, form.Handle, main, canvas.Location, form);
         foreach (var (handle, bounds, owned) in windows) DrawWindow(g, handle, bounds, canvas.Location, owned);
         return result;
+    }
+
+    // Formun kendi boyutu kadar çevresine değen pencere formun yanındadır.
+    internal static bool IsNear(Rectangle window, Rectangle form)
+    {
+        int margin = Math.Max(form.Width, form.Height);
+        var neighborhood = Rectangle.Inflate(form, margin, margin);
+        return neighborhood.IntersectsWith(window);
     }
 
     // Formun sahip olduğu görünür pencereler, alttan üste (çizim sırası). Form olmayanlar da (ToolStrip açılır menüleri) gelir.

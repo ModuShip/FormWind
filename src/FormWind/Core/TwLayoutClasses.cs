@@ -18,17 +18,23 @@ internal static class TwLayoutClasses
         + @"|(?:inline-)?(?:flex|grid)"
         + @"|(?:flex|grid|gap|justify|items|self|content|place|basis|order|col|row)-.+"
         + @"|(?:grow|shrink)(?:-.+)?"
-        + @"|text-(?:xs|sm|base|lg|xl|[2-9]xl)(?:/.+)?"
+        + @")$",
+        RegexOptions.CultureInvariant);
+
+    private static readonly Regex FontSize = new Regex(
+        @"^(?:"
+        + @"text-(?:xs|sm|base|lg|xl|[2-9]xl)(?:/.+)?"
         + @"|text-\[[0-9.]+(?:px|pt|rem|em)\]"
         + @"|leading-.+"
         + @")$",
         RegexOptions.CultureInvariant);
 
     /// <summary>The classes without the layout classes.</summary>
-    public static string Strip(string? classes)
+    public static string Strip(string? classes, bool fontSizes = true)
     {
         if (string.IsNullOrWhiteSpace(classes)) return classes ?? "";
-        var kept = classes!.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).Where(c => !IsLayout(c));
+        var kept = classes!.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+            .Where(c => !IsLayout(c, fontSizes));
         return string.Join(" ", kept);
     }
 
@@ -36,15 +42,16 @@ internal static class TwLayoutClasses
     /// The classes without the layout classes, the theme's components opened first: a component such as <c>btn</c> or
     /// <c>input</c> (also given by <see cref="TailwindProvider.AutoStyle"/>) carries padding and heights of its own.
     /// </summary>
-    public static string Strip(string? classes, TwTheme theme) => Strip(TwParser.ExpandComponents(classes, theme));
+    public static string Strip(string? classes, TwTheme theme, bool fontSizes = true) =>
+        Strip(TwParser.ExpandComponents(classes, theme), fontSizes);
 
-    /// <summary>Whether the class sets a size, spacing, layout or font size.</summary>
-    public static bool IsLayout(string token)
+    /// <summary>Whether the class sets a size, spacing, layout or (with <paramref name="fontSizes"/>) font size.</summary>
+    public static bool IsLayout(string token, bool fontSizes = true)
     {
         int colon = LastVariantColon(token);
         var utility = colon < 0 ? token : token.Substring(colon + 1);
         utility = utility.TrimStart('!', '-');
-        return Layout.IsMatch(utility);
+        return Layout.IsMatch(utility) || (fontSizes && FontSize.IsMatch(utility));
     }
 
     // The colon that ends the variants; colons inside [arbitrary values] belong to the value.

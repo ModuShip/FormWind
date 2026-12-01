@@ -1,6 +1,7 @@
 using System;
 using System.ComponentModel;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
 namespace FormWind;
@@ -33,7 +34,10 @@ public enum TwPopoverPlacement
 /// var popover = new TwPopover { Content = statusPanel, Placement = TwPopoverPlacement.BottomEnd };
 /// btnStatus.Click += (_, _) => popover.Toggle(btnStatus);
 /// </code>
-/// The popover owns the content: disposing the popover disposes it.
+/// The popover owns the content: disposing the popover disposes it. The window takes the content's rounded corners
+/// (<see cref="CornerRadius"/>), can point at the anchor with an arrow (<see cref="ShowArrow"/>) and follows the content when
+/// it grows while open (<see cref="UpdatePosition"/>). For an anchor that is on no screen (a form parked outside the
+/// screens for <see cref="TwOffscreen"/>) the popover opens next to it instead of being pulled onto the nearest screen.
 /// </summary>
 [ToolboxItem(false)]
 [DefaultEvent(nameof(Closed))]
@@ -53,6 +57,13 @@ public class TwPopover : Component
     private Control? _hoverCandidate;
     private DateTime _hoverSince, _outsideSince;
     private bool _openedByHover;
+    private Rectangle _screenAnchor;
+    private int _side;
+    private bool _showArrow;
+    private int _arrowSize = DefaultArrowSize;
+    private float _cornerRadius = -1f;
+    private bool _repositioning;
+    private const int DefaultArrowSize = 6;
 
     // Hover çapası olan popover'lar (iş parçacığı başına: denetimler oluşturuldukları UI iş parçacığına bağlıdır).
     [ThreadStatic]
@@ -67,7 +78,10 @@ public class TwPopover : Component
 
     public TwPopover(IContainer container) : this() => container.Add(this);
 
-    /// <summary>Before the popover opens; set <see cref="CancelEventArgs.Cancel"/> to keep it closed.</summary>
+    /// <summary>
+    /// Before the popover opens, with <see cref="Anchor"/> already the control it opens from; set
+    /// <see cref="CancelEventArgs.Cancel"/> to keep it closed.
+    /// </summary>
     public event CancelEventHandler? Opening;
 
     /// <summary>After the popover opens and the content has focus.</summary>
@@ -90,6 +104,11 @@ public class TwPopover : Component
                 // Değiştirilen içerik atılmaz (uygulama yeniden kullanabilir); host'u atmak onu da atardı.
                 _dropDown!.Items.Remove(_host);
                 _host = null;
+                if (_content is not null)
+                {
+                    _content.SizeChanged -= OnContentSizeChanged;
+                    _content.Layout -= OnContentLayout;
+                }
                 _content?.Parent?.Controls.Remove(_content);
             }
             _content = value;
@@ -121,8 +140,43 @@ public class TwPopover : Component
     [Browsable(false)]
     public Control? Anchor => _anchor;
 
-    /// <summary>The underlying drop-down window (created on the first <see cref="Show(Control)"/>).</summary>
-    internal ToolStripDropDown? DropDown => _dropDown;
+    /// <summary>
+    /// The underlying drop-down window (created on the first <see cref="Show(Control)"/>; <c>null</c> before): for its
+    /// <c>Bounds</c>, <c>Handle</c> or a <c>Region</c> of your own. Do not dispose or close it directly; use <see cref="Close"/>.
+    /// </summary>
+    [Browsable(false)]
+    public ToolStripDropDown? DropDown => _dropDown;
+
+    /// <summary>
+    /// The window's corner radius (96 DPI pixels). <c>-1</c> (default) follows the content: a <see cref="TwPanel"/>'s
+    /// <c>CornerRadius</c> (set by <c>rounded-*</c>), so the window has no square corners around a rounded card; <c>0</c>
+    /// keeps the window square.
+    /// </summary>
+    [DefaultValue(-1f)]
+    public float CornerRadius
+    {
+        get => _cornerRadius;
+        set => _cornerRadius = value < 0 ? -1f : value;
+    }
+
+    /// <summary>
+    /// Draws a small arrow on the side facing the anchor, pointing at the anchor's middle (clamped to the popover's straight
+    /// edge), in the content's background and border colors. The arrow takes <see cref="ArrowSize"/> of the gap.
+    /// </summary>
+    [DefaultValue(false)]
+    public bool ShowArrow
+    {
+        get => _showArrow;
+        set => _showArrow = value;
+    }
+
+    /// <summary>The arrow's length (96 DPI pixels); its base is twice as wide. Default 6.</summary>
+    [DefaultValue(DefaultArrowSize)]
+    public int ArrowSize
+    {
+        get => _arrowSize;
+        set => _arrowSize = Math.Max(2, value);
+    }
 
     /// <summary>Opens the popover next to <paramref name="anchor"/>.</summary>
     public void Show(Control anchor) => Show(anchor, null);
@@ -137,25 +191,33 @@ public class TwPopover : Component
         if (_content is null) throw new InvalidOperationException("TwPopover.Content is not set.");
         if (IsOpen && anchor != _anchor) Close();
 
-        var opening = new CancelEventArgs();
-        Opening?.Invoke(this, opening);
-        if (opening.Cancel) return;
+        var screenAnchor = anchor.RectangleToScreen(anchorBounds ?? anchor.ClientRectangle);
 
+        // Opening'de Anchor açılacak çapayı gösterir; iptal edilirse önceki geri gelir.
+        var previousAnchor = _anchor;
+        var previousBounds = _anchorBounds;
         _anchor = anchor;
         _anchorBounds = anchorBounds;
-        var dropDown = EnsureDropDown();
-        var size = _content.AutoSize ? _content.GetPreferredSize(Size.Empty) : _content.Size;
-        _content.Size = size;
-        _host!.Size = size;
+        var opening = new CancelEventArgs();
+        Opening?.Invoke(this, opening);
+        if (opening.Cancel)
+        {
+            _anchor = previousAnchor;
+            _anchorBounds = previousBounds;
+            return;
+        }
 
-        var screenAnchor = anchor.RectangleToScreen(anchorBounds ?? anchor.ClientRectangle);
-        var gap = (int)Math.Round(Offset * TwDpi.DeviceDpi(anchor) / 96f);
-        var bounds = Place(screenAnchor, dropDown.GetPreferredSize(Size.Empty), Screen.FromRectangle(screenAnchor).WorkingArea,
-            Placement, gap, anchor.RightToLeft == RightToLeft.Yes);
+        _screenAnchor = screenAnchor;
+        var dropDown = EnsureDropDown();
+        var bounds = Layout(dropDown, anchor, screenAnchor);
         // BelowRight: verilen nokta sol üst köşe; sağdan sola düzende de konumu Place belirler. Açılırken çapanın
         // tarafından büyüyüp solarak belirir.
         TwPopupMotion.PrepareOpen(dropDown);
         dropDown.Show(anchor, anchor.PointToClient(bounds.Location), ToolStripDropDownDirection.BelowRight);
+        // Hiçbir ekranda olmayan çapa (ekran dışına park edilmiş form): WinForms açılır pencereyi ekrana çeker; çapanın
+        // yanına geri konur.
+        if (!IsOnAnyScreen(screenAnchor) && dropDown.Bounds.Location != bounds.Location) MoveWindow(dropDown, bounds.Location);
+        ApplyShape(dropDown);
         TwPopupMotion.Open(dropDown, new Point(screenAnchor.Left + screenAnchor.Width / 2, screenAnchor.Top + screenAnchor.Height / 2));
 
         _openedByHover = _showingFromHover;
@@ -191,6 +253,7 @@ public class TwPopover : Component
         _hoverAnchors[anchor] = Math.Max(0, delay);
         var popovers = s_hoverPopovers ??= new System.Collections.Generic.List<TwPopover>();
         if (!popovers.Contains(this)) popovers.Add(this);
+        HookIdle(true);
     }
 
     /// <summary>Stops opening the popover when the pointer rests on <paramref name="anchor"/>.</summary>
@@ -201,6 +264,49 @@ public class TwPopover : Component
         anchor.Disposed -= OnHoverAnchorDisposed;
         if (_hoverCandidate == anchor) _hoverCandidate = null;
         if (_hoverAnchors.Count == 0) s_hoverPopovers?.Remove(this);
+        if (s_hoverPopovers is not { Count: > 0 }) HookIdle(false);
+    }
+
+    [ThreadStatic] private static bool s_idleHooked;
+    [ThreadStatic] private static bool s_wasInMenu;
+    [ThreadStatic] private static bool s_rearmedByPopover;
+
+    private static void HookIdle(bool hook)
+    {
+        if (hook == s_idleHooked) return;
+        s_idleHooked = hook;
+        if (hook) Application.Idle += OnApplicationIdle;
+        else Application.Idle -= OnApplicationIdle;
+    }
+
+    private static void OnApplicationIdle(object? sender, EventArgs e) => CheckMenuClosed(TwMenuMode.IsActive(), PointerSource(), DateTime.UtcNow);
+
+    /// <summary>
+    /// Any drop-down (a <see cref="TwSelect"/> list, a context menu) swallows the mouse moves meant for other windows while
+    /// it is open, so a hover anchor the pointer moved onto meanwhile gets no <c>MouseEnter</c>. When the menu mode ends,
+    /// the hover anchor under the pointer starts its delay as if the pointer had just entered it.
+    /// </summary>
+    internal static void CheckMenuClosed(bool inMenu, Point mouse, DateTime now)
+    {
+        if (inMenu)
+        {
+            // Yeni bir menü kipi: önceki kapanıştan kalan işaret geçersizdir.
+            if (!s_wasInMenu) s_rearmedByPopover = false;
+            s_wasInMenu = true;
+            return;
+        }
+        if (!s_wasInMenu) return;
+        s_wasInMenu = false;
+        // Kapanan bir TwPopover ise kendi kapanışında zaten yeniden kurdu (kendi çapası hariç).
+        if (s_rearmedByPopover)
+        {
+            s_rearmedByPopover = false;
+            return;
+        }
+        if (s_hoverPopovers is { } popovers)
+            foreach (var popover in popovers)
+                if (popover.IsOpen && popover._openedByHover) return;
+        RearmHoverUnder(mouse, now, null);
     }
 
     /// <summary>
@@ -316,6 +422,198 @@ public class TwPopover : Component
         return false;
     }
 
+    private const int SwpNoSize = 0x0001, SwpNoZOrder = 0x0004, SwpNoActivate = 0x0010;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool SetWindowPos(IntPtr hwnd, IntPtr insertAfter, int x, int y, int cx, int cy, int flags);
+
+    // ToolStripDropDown konumunu bir ekrana sığdırır; pencere doğrudan taşınır, WinForms Bounds'u WM_WINDOWPOSCHANGED ile alır.
+    private static void MoveWindow(ToolStripDropDown dropDown, Point location)
+    {
+        if (!dropDown.IsHandleCreated) return;
+        SetWindowPos(dropDown.Handle, IntPtr.Zero, location.X, location.Y, 0, 0, SwpNoSize | SwpNoZOrder | SwpNoActivate);
+    }
+
+    internal static bool IsOnAnyScreen(Rectangle bounds)
+    {
+        foreach (var screen in Screen.AllScreens)
+            if (screen.Bounds.IntersectsWith(bounds)) return true;
+        return false;
+    }
+
+    private int ScaledArrow(Control anchor) => _showArrow ? (int)Math.Round(_arrowSize * TwDpi.DeviceDpi(anchor) / 96f) : 0;
+
+    // İçeriği ölçer, pencerenin yerini ve (ok varsa) okun tarafındaki boşluğu belirler.
+    private Rectangle Layout(ToolStripDropDown dropDown, Control anchor, Rectangle screenAnchor)
+    {
+        var size = _content!.AutoSize ? _content.GetPreferredSize(Size.Empty) : _content.Size;
+        _content.Size = size;
+        _host!.Size = size;
+
+        int arrow = ScaledArrow(anchor);
+        bool vertical = (int)Placement / 3 < 2;
+        dropDown.Padding = Padding.Empty;
+        var preferred = dropDown.GetPreferredSize(Size.Empty);
+        if (arrow > 0) preferred = vertical ? new Size(preferred.Width, preferred.Height + arrow) : new Size(preferred.Width + arrow, preferred.Height);
+        var gap = (int)Math.Round(Offset * TwDpi.DeviceDpi(anchor) / 96f);
+        // Çapa hiçbir ekranda değilse ekrana sığdırılmaz: popover çapanın yanında kalır (en yakın ekranın köşesine değil).
+        var area = IsOnAnyScreen(screenAnchor) ? Screen.FromRectangle(screenAnchor).WorkingArea
+            : Rectangle.Inflate(screenAnchor, preferred.Width + gap + preferred.Height, preferred.Height + gap + preferred.Width);
+        var bounds = Place(screenAnchor, preferred, area, Placement, gap,
+            anchor.RightToLeft == RightToLeft.Yes, out _side);
+        if (arrow > 0)
+        {
+            dropDown.Padding = _side switch
+            {
+                0 => new Padding(0, arrow, 0, 0),   // altta açıldı: ok üstte
+                1 => new Padding(0, 0, 0, arrow),
+                2 => new Padding(arrow, 0, 0, 0),
+                _ => new Padding(0, 0, arrow, 0),
+            };
+        }
+        return bounds;
+    }
+
+    /// <summary>
+    /// Measures the content again and moves the open popover so it fits next to its anchor (a panel whose content grew, a
+    /// text box that wrapped). Called by itself when the content's size changes while the popover is open.
+    /// </summary>
+    public void UpdatePosition()
+    {
+        if (!IsOpen || _repositioning || _anchor is not { IsHandleCreated: true } anchor || _content is null) return;
+        _repositioning = true;
+        try
+        {
+            _screenAnchor = anchor.RectangleToScreen(_anchorBounds ?? anchor.ClientRectangle);
+            var bounds = Layout(_dropDown!, anchor, _screenAnchor);
+            _dropDown!.Bounds = bounds;
+            if (!IsOnAnyScreen(_screenAnchor) && _dropDown.Bounds.Location != bounds.Location) MoveWindow(_dropDown, bounds.Location);
+            ApplyShape(_dropDown);
+        }
+        finally
+        {
+            _repositioning = false;
+        }
+    }
+
+    private void OnContentSizeChanged(object? sender, EventArgs e)
+    {
+        if (!IsOpen || _repositioning || _content is null) return;
+        if (_host!.Size != _content.Size) UpdatePosition();
+    }
+
+    // AutoSize içerik: tercih boyutu değişince (metin kutusu büyüdü) pencere ona göre yeniden yerleşir.
+    private void OnContentLayout(object? sender, LayoutEventArgs e)
+    {
+        if (!IsOpen || _repositioning || _content is not { AutoSize: true } content) return;
+        if (_repositionQueued || content.GetPreferredSize(Size.Empty) == _host!.Size || !content.IsHandleCreated) return;
+        _repositionQueued = true;
+        content.BeginInvoke((Action)(() =>
+        {
+            _repositionQueued = false;
+            UpdatePosition();
+        }));
+    }
+
+    private bool _repositionQueued;
+
+    internal float EffectiveCornerRadius(float scale)
+    {
+        if (_cornerRadius >= 0) return _cornerRadius * scale;
+        // TwPanel'in CornerRadius'u sınıflardan ölçeklenmiş gelir.
+        return _content is TwPanel panel ? panel.CornerRadius : 0f;
+    }
+
+    // İçeriğin köşeleri ve ok pencereye bölge olarak verilir; düz ve oksuz pencerede bölge yoktur.
+    private void ApplyShape(ToolStripDropDown dropDown)
+    {
+        if (_content is null) return;
+        float scale = _anchor is { } anchor ? TwDpi.DeviceDpi(anchor) / 96f : 1f;
+        float radius = TwPainter.EffectiveRadius(EffectiveCornerRadius(scale), _content.Size);
+        int arrow = _anchor is { } a ? ScaledArrow(a) : 0;
+        if (radius <= 0.5f && arrow == 0)
+        {
+            if (dropDown.Region != null) dropDown.Region = null;
+            return;
+        }
+        var old = dropDown.Region;
+        dropDown.Region = ShapeRegion(dropDown, radius, arrow);
+        old?.Dispose();
+        dropDown.Invalidate();
+    }
+
+    // İçerik dikdörtgeni (yuvarlak) ve çapaya bakan kenardaki ok, ayrı bölgelerin birleşimi (yolların dönüş yönü önemsiz).
+    internal Region ShapeRegion(ToolStripDropDown dropDown, float radius, int arrow)
+    {
+        var body = ContentRectangle(dropDown);
+        using var bodyPath = TwPainter.CreateRoundedRect(body, radius);
+        var region = new Region(bodyPath);
+        if (arrow > 0)
+        {
+            using var arrowPath = new GraphicsPath();
+            arrowPath.AddPolygon(ArrowPoints(dropDown, body, radius, arrow));
+            region.Union(arrowPath);
+        }
+        return region;
+    }
+
+    internal static Rectangle ContentRectangle(ToolStripDropDown dropDown)
+    {
+        var padding = dropDown.Padding;
+        return Rectangle.FromLTRB(padding.Left, padding.Top, dropDown.Width - padding.Right, dropDown.Height - padding.Bottom);
+    }
+
+    // Ok, çapanın ortasını gösterir; yuvarlak köşelere taşmasın diye düz kenarın içinde tutulur.
+    internal PointF[] ArrowPoints(ToolStripDropDown dropDown, Rectangle body, float radius, int arrow)
+    {
+        var anchorCenter = new Point(_screenAnchor.Left + _screenAnchor.Width / 2, _screenAnchor.Top + _screenAnchor.Height / 2);
+        var local = dropDown.IsHandleCreated ? dropDown.PointToClient(anchorCenter) : anchorCenter;
+        bool vertical = _side < 2;
+        float min = (vertical ? body.Left : body.Top) + radius + arrow;
+        float max = (vertical ? body.Right : body.Bottom) - radius - arrow;
+        float at = vertical ? local.X : local.Y;
+        at = max < min ? (min + max) / 2f : Math.Max(min, Math.Min(max, at));
+        // Taban gövdenin 1 px içine girer: bölgede ok ile gövde arasında boşluk kalmaz.
+        return _side switch
+        {
+            0 => new[] { new PointF(at - arrow, body.Top + 1), new PointF(at, body.Top - arrow), new PointF(at + arrow, body.Top + 1) },
+            1 => new[] { new PointF(at - arrow, body.Bottom - 1), new PointF(at, body.Bottom + arrow), new PointF(at + arrow, body.Bottom - 1) },
+            2 => new[] { new PointF(body.Left + 1, at - arrow), new PointF(body.Left - arrow, at), new PointF(body.Left + 1, at + arrow) },
+            _ => new[] { new PointF(body.Right - 1, at - arrow), new PointF(body.Right + arrow, at), new PointF(body.Right - 1, at + arrow) },
+        };
+    }
+
+    // Pencerenin zemini içeriğin rengindedir (köşe dışı açık gri kalmaz); ok içeriğin kenarlık rengiyle çizilir.
+    private void PaintDropDownBackground(ToolStripDropDown dropDown, Graphics graphics)
+    {
+        var back = _content is null ? dropDown.BackColor : TwColorsOf.EffectiveBack(_content);
+        using (var brush = new SolidBrush(back)) graphics.FillRectangle(brush, dropDown.ClientRectangle);
+        int arrow = _anchor is { } anchor ? ScaledArrow(anchor) : 0;
+        if (arrow == 0 || _content is null) return;
+        float scale = TwDpi.DeviceDpi(_anchor!) / 96f;
+        var body = ContentRectangle(dropDown);
+        float radius = TwPainter.EffectiveRadius(EffectiveCornerRadius(scale), body.Size);
+        var points = ArrowPoints(dropDown, body, radius, arrow);
+        var border = _content is TwPanel { BorderWidth: > 0 } panel ? panel.BorderColor : Color.Empty;
+        if (border.IsEmpty || border.A == 0) return;
+        var state = graphics.Save();
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        using var pen = new Pen(border, Math.Max(1f, scale));
+        graphics.DrawLine(pen, points[0], points[1]);
+        graphics.DrawLine(pen, points[1], points[2]);
+        graphics.Restore(state);
+    }
+
+    // Zemini içeriğin rengiyle boyayan ve oku çizen açılır pencere.
+    private sealed class PopoverDropDown : ToolStripDropDown
+    {
+        private readonly TwPopover _owner;
+
+        public PopoverDropDown(TwPopover owner) => _owner = owner;
+
+        protected override void OnPaintBackground(PaintEventArgs e) => _owner.PaintDropDownBackground(this, e.Graphics);
+    }
+
     /// <summary>Opens the popover, or closes it when it is open. A click on the anchor that just closed it does not reopen it.</summary>
     public void Toggle(Control anchor) => Toggle(anchor, null);
 
@@ -336,7 +634,11 @@ public class TwPopover : Component
     /// Bounds of a popover of <paramref name="size"/> next to <paramref name="anchor"/> (screen coordinates): on the
     /// placement side, or the opposite one when only that fits; then kept inside <paramref name="area"/>.
     /// </summary>
-    internal static Rectangle Place(Rectangle anchor, Size size, Rectangle area, TwPopoverPlacement placement, int gap, bool rightToLeft)
+    internal static Rectangle Place(Rectangle anchor, Size size, Rectangle area, TwPopoverPlacement placement, int gap, bool rightToLeft) =>
+        Place(anchor, size, area, placement, gap, rightToLeft, out _);
+
+    // actualSide: the side it opened on after flipping (0 below, 1 above, 2 right, 3 left).
+    internal static Rectangle Place(Rectangle anchor, Size size, Rectangle area, TwPopoverPlacement placement, int gap, bool rightToLeft, out int actualSide)
     {
         var side = (int)placement / 3;   // 0 alt, 1 üst, 2 sağ, 3 sol
         var align = (int)placement % 3;  // 0 başlangıç, 1 orta, 2 son
@@ -351,6 +653,7 @@ public class TwPopover : Component
             bool up = side == 1 ? fitsAbove || !fitsBelow && anchor.Top - area.Top > area.Bottom - anchor.Bottom
                                 : !fitsBelow && (fitsAbove || anchor.Top - area.Top > area.Bottom - anchor.Bottom);
             y = up ? above : below;
+            actualSide = up ? 1 : 0;
             x = align switch
             {
                 0 => anchor.Left,
@@ -365,6 +668,7 @@ public class TwPopover : Component
             bool toLeft = side == 3 ? fitsLeft || !fitsRight && anchor.Left - area.Left > area.Right - anchor.Right
                                     : !fitsRight && (fitsLeft || anchor.Left - area.Left > area.Right - anchor.Right);
             x = toLeft ? left : right;
+            actualSide = toLeft ? 3 : 2;
             y = align switch
             {
                 0 => anchor.Top,
@@ -401,7 +705,7 @@ public class TwPopover : Component
     {
         if (_dropDown is null)
         {
-            _dropDown = new ToolStripDropDown { Padding = Padding.Empty, AutoClose = true, DropShadowEnabled = true };
+            _dropDown = new PopoverDropDown(this) { Padding = Padding.Empty, AutoClose = true, DropShadowEnabled = true };
             _dropDown.Closing += OnDropDownClosing;
             _dropDown.Closed += OnDropDownClosed;
         }
@@ -409,6 +713,8 @@ public class TwPopover : Component
         {
             _host = new ToolStripControlHost(_content!) { Margin = Padding.Empty, Padding = Padding.Empty, AutoSize = false };
             _dropDown.Items.Add(_host);
+            _content!.SizeChanged += OnContentSizeChanged;
+            _content.Layout += OnContentLayout;
         }
         return _dropDown;
     }
@@ -435,6 +741,7 @@ public class TwPopover : Component
         }
         if (_restoreFocus && anchor is { CanFocus: true }) anchor.Focus();
         _restoreFocus = false;
+        s_rearmedByPopover = true;
         RearmHoverUnder(PointerSource(), DateTime.UtcNow, this);
         Closed?.Invoke(this, e);
     }
