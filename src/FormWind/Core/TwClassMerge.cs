@@ -24,6 +24,7 @@ internal static class TwClassMerge
     private static readonly Regex RingOffsetWidthRx = new Regex(@"^ring-offset-(?:0|1|2|4|8)$", Options);
     private static readonly Regex ShadowSizeRx = new Regex(@"^shadow(?:-(?:sm|md|lg|xl|2xl|none))?$", Options);
     private static readonly Regex GapRx = new Regex(@"^gap(?:-([xy]))?-", Options);
+    private static readonly Regex CornerRx = new Regex(@"^rounded-(tl|tr|br|bl|t|r|b|l)(?:-|$)", Options);
 
     private static readonly HashSet<string> FontWeights = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -34,7 +35,7 @@ internal static class TwClassMerge
     private static readonly (string Prefix, string Group)[] Prefixes =
     {
         ("min-w-", "min-w"), ("max-w-", "max-w"), ("min-h-", "min-h"), ("max-h-", "max-h"), ("w-", "w"), ("h-", "h"),
-        ("rounded", "rounded"), ("cursor-", "cursor"), ("justify-", "justify"), ("items-", "items"), ("self-", "self"),
+        ("cursor-", "cursor"), ("tracking-", "tracking"), ("opacity-", "opacity"), ("justify-", "justify"), ("items-", "items"), ("self-", "self"),
         ("basis-", "basis"), ("grow", "grow"), ("shrink", "shrink"), ("grid-cols-", "grid-cols"), ("col-span-", "col-span"),
         ("grid-rows-", "grid-rows"), ("row-span-", "row-span"), ("duration-", "duration"), ("delay-", "delay"), ("ease-", "ease"),
         ("animate-", "animate"), ("transition", "transition"),
@@ -83,12 +84,18 @@ internal static class TwClassMerge
         if ((match = GapRx.Match(utility)).Success)
             return ("gap", match.Groups[1].Value switch { "x" => Left | Right, "y" => Top | Bottom, _ => All });
 
+        // Theme tokens (text-body, shadow-card) are told from colors by the current theme; the merge has no theme of its own.
+        var theme = TwTheme.Current;
         if (utility.StartsWith("text-", StringComparison.Ordinal))
         {
-            if (FontSizeRx.IsMatch(utility)) return ("font-size", 0);
+            if (FontSizeRx.IsMatch(utility) || theme.TryGetFontSize(utility.Substring(5), out _)) return ("font-size", 0);
             if (utility is "text-left" or "text-center" or "text-right") return ("text-align", 0);
             return ("text-color", 0);
         }
+        if (utility is "border-solid" or "border-dashed" or "border-dotted") return ("border-style", 0);
+        if (utility is "uppercase" or "lowercase" or "capitalize" or "normal-case") return ("text-transform", 0);
+        if ((match = CornerRx.Match(utility)).Success) return ("rounded", Corners(match.Groups[1].Value));
+        if (utility.StartsWith("rounded", StringComparison.Ordinal)) return ("rounded", All);
         if (utility.StartsWith("bg-gradient-to-", StringComparison.Ordinal)) return ("gradient", 0);
         if (utility.StartsWith("bg-", StringComparison.Ordinal)) return ("bg-color", 0);
         if (utility.StartsWith("border-", StringComparison.Ordinal)) return ("border-color", 0);
@@ -97,6 +104,8 @@ internal static class TwClassMerge
         if (RingWidthRx.IsMatch(utility)) return ("ring-width", 0);
         if (utility.StartsWith("ring-", StringComparison.Ordinal)) return ("ring-color", 0);
         if (ShadowSizeRx.IsMatch(utility)) return ("shadow", 0);
+        if (utility.StartsWith("shadow-", StringComparison.Ordinal) && theme.TryGetShadow(utility.Substring(7), out _))
+            return ("shadow", 0);
         if (utility.StartsWith("shadow-", StringComparison.Ordinal)) return ("shadow-color", 0);
         if (utility is "divide-x" or "divide-x-0") return ("divide-x", 0);
         if (utility is "divide-y" or "divide-y-0") return ("divide-y", 0);
@@ -122,6 +131,20 @@ internal static class TwClassMerge
         // Bilinmeyen class (bileşen adı dahil) yalnızca kendisinin yerini alır.
         return ("=" + utility, 0);
     }
+
+    // Corners use the side bits (top left = Left, top right = Top, bottom right = Right, bottom left = Bottom), so rounded-lg
+    // replaces rounded-t-none but rounded-t-lg leaves rounded-b-none.
+    private static int Corners(string corners) => corners switch
+    {
+        "tl" => Left,
+        "tr" => Top,
+        "br" => Right,
+        "bl" => Bottom,
+        "t" => Left | Top,
+        "r" => Top | Right,
+        "b" => Right | Bottom,
+        _ => Left | Bottom,
+    };
 
     private static int Sides(string axis) => axis switch
     {

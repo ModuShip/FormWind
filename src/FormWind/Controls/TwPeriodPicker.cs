@@ -328,9 +328,13 @@ public class TwPeriodPicker : TwSelect
             _panel = new TwPeriodPanel(this);
             _popover = new TwPopover { Content = _panel };
             _popover.Opening += (_, _) => _panel.Prepare();
+            _popover.Opened += (_, _) => RaiseOpenChanged();
+            _popover.Closed += (_, _) => RaiseOpenChanged();
         }
         _popover.Show(anchor);
     }
+
+    private protected override bool DropDownIsOpen => DroppedDown;
 
     internal void ClosePanel() => _popover?.Close();
 

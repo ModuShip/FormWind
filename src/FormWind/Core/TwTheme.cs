@@ -15,7 +15,7 @@ namespace FormWind;
 /// Color palette, component classes and font settings. Parse results are cached per theme;
 /// the cache is cleared when the theme changes.
 /// </summary>
-public sealed class TwTheme
+public sealed partial class TwTheme
 {
     // İlk statik alan: GDI+ başlamadan WinForms DPI ayarı uygulanır (bkz. TwDpi).
     private static readonly bool DpiReady = TwDpi.EnsureInitialized();
@@ -711,6 +711,8 @@ public sealed class TwTheme
         if (root.TryGetProperty("defaultBorderColor", out var border))
             DefaultBorderColor = ParseColor(border.GetString(), "defaultBorderColor");
 
+        ApplyTokenJson(root);
+
         if (root.TryGetProperty("colors", out var colors))
         {
             foreach (var color in colors.EnumerateObject())
@@ -811,6 +813,13 @@ public sealed class TwTheme
         if (value!.TrimStart().StartsWith("oklch", StringComparison.OrdinalIgnoreCase))
         {
             if (TwOklch.TryParse(value, out var oklch)) return oklch;
+            throw new FormatException($"tw.config.json: invalid color for '{key}': {value}");
+        }
+        // rgb(37 99 235 / 0.5), rgba(37, 99, 235, 0.5): what design token exporters write for colors with alpha. Hex keeps
+        // FromHtml's reading below (8 digits are #AARRGGBB there), so existing theme files do not change.
+        if (value.TrimStart().StartsWith("rgb", StringComparison.OrdinalIgnoreCase))
+        {
+            if (TwCssValues.TryParseColor(value, out var rgb)) return rgb;
             throw new FormatException($"tw.config.json: invalid color for '{key}': {value}");
         }
         try

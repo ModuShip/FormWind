@@ -32,7 +32,7 @@ public sealed class TwButtonPaintEventArgs : PaintEventArgs
 /// </summary>
 [ToolboxItem(true)]
 [Description("Owner-drawn button with rounded corners.")]
-public class TwButton : Button, ITwChrome
+public class TwButton : Button, ITwChrome, ITwTextStyle
 {
     private TwChrome _chrome = TwChrome.None;
     private string _iconName = "";
@@ -187,7 +187,7 @@ public class TwButton : Button, ITwChrome
             }
             return;
         }
-        using var path = TwPainter.CreateRoundedRect(new RectangleF(0, 0, Width, Height), radius);
+        using var path = TwPainter.CreateRoundedRect(new RectangleF(0, 0, Width, Height), _chrome, Size);
         _ownRegion = true;
         Region = new Region(path);
         old?.Dispose();
@@ -369,11 +369,27 @@ public class TwButton : Button, ITwChrome
     void ITwChrome.SetChrome(TwChrome chrome)
     {
         if (_chrome.Equals(chrome)) return;
-        bool radiusChanged = _chrome.Radius != chrome.Radius;
+        bool radiusChanged = !_chrome.Corners.Equals(chrome.Corners);
         _chrome = chrome;
         if (radiusChanged && _clipCorners) UpdateCornerRegion();
         Invalidate();
     }
+
+    private TwTextStyle _textStyle;
+
+    void ITwTextStyle.SetTextStyle(TwTextStyle style)
+    {
+        if (_textStyle.Equals(style)) return;
+        _textStyle = style;
+        // The shown text's width changed: an AutoSize button is sized again by its parent's layout.
+        if (AutoSize) Parent?.PerformLayout(this, nameof(Text));
+        Invalidate();
+    }
+
+    // The text as drawn (uppercase …) and the letter spacing in pixels.
+    private string ShownText => _textStyle.Apply(Text);
+
+    private float LetterSpacing => _textStyle.SpacingPixels(Font, TwDpi.DeviceDpi(this));
 
     protected override void OnPaint(PaintEventArgs e)
     {
@@ -381,7 +397,7 @@ public class TwButton : Button, ITwChrome
         if (_surroundColor.IsEmpty || _surroundColor.A < 255) TwPainter.PaintParentBackground(this, graphics);
         if (!_surroundColor.IsEmpty && _surroundColor.A > 0)
             using (var surround = new SolidBrush(_surroundColor)) graphics.FillRectangle(surround, ClientRectangle);
-        TwPainter.FillSurface(graphics, ClientRectangle, _chrome.Radius, BackColor, _chrome.Gradient, _edgeOffset);
+        TwPainter.FillSurface(graphics, ClientRectangle, _chrome, BackColor, _edgeOffset);
         TwPainter.StrokeChrome(graphics, ClientRectangle, _chrome, _edgeOffset);
 
         var textBounds = new Rectangle(
@@ -411,7 +427,7 @@ public class TwButton : Button, ITwChrome
         if (HasGlyph)
             DrawIconAndText(graphics, _iconName, textBounds, flags);
         else
-            TextRenderer.DrawText(graphics, Text, Font, textBounds, TwDisabledText.TextColor(this), flags);
+            TwText.Draw(graphics, ShownText, Font, textBounds, TwDisabledText.TextColor(this), flags, LetterSpacing);
 
         PaintFocus(graphics);
     }
@@ -429,16 +445,26 @@ public class TwButton : Button, ITwChrome
     /// <summary>The size for AutoSize: the text's size plus the icon and its spacing when an icon is drawn.</summary>
     public override Size GetPreferredSize(Size proposedSize)
     {
-        if (!HasGlyph) return base.GetPreferredSize(proposedSize);
+        if (!HasGlyph) return WithTextStyle(base.GetPreferredSize(proposedSize));
         // Boyut çizimle aynı ölçülerden hesaplanır. base.GetPreferredSize kullanılmaz: GrowOnly kipinde mevcut boyutu
         // da kattığından ikon payı her yerleşimde yeniden eklenir ve düğme durmadan büyürdü.
         const TextFormatFlags measure = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
         int em = TwIconRenderer.EmPixels(Font.SizeInPoints, TwDpi.DeviceDpi(this));
         bool hasText = !string.IsNullOrEmpty(Text);
         int gap = hasText ? (int)Math.Round(IconSpacing * TwDpi.DeviceDpi(this) / 96f) : 0;
-        var text = hasText ? TextRenderer.MeasureText(Text, Font, Size.Empty, measure) : Size.Empty;
+        var text = hasText ? TwText.Measure(null, ShownText, Font, measure, LetterSpacing) : Size.Empty;
         var size = new Size(Padding.Horizontal + em + gap + text.Width + 1, Padding.Vertical + Math.Max(em, text.Height));
         return AutoSizeMode == AutoSizeMode.GrowOnly ? new Size(Math.Max(size.Width, Width), Math.Max(size.Height, Height)) : size;
+    }
+
+    // Button measures its own Text; the shown text (uppercase, letter spacing) can be wider or narrower by this much.
+    private Size WithTextStyle(Size size)
+    {
+        if (_textStyle.Equals(TwTextStyle.None) || string.IsNullOrEmpty(Text)) return size;
+        const TextFormatFlags measure = TextFormatFlags.SingleLine;
+        int shown = TwText.Measure(null, ShownText, Font, measure, LetterSpacing).Width;
+        int plain = TextRenderer.MeasureText(Text, Font, Size.Empty, measure).Width;
+        return new Size(Math.Max(0, size.Width + shown - plain), size.Height);
     }
 
     // Meşgul göstergesi: soluk bir halka üstünde dönen çeyrek eksik yay (animate-spin ile aynı saat: saniyede bir tur).
@@ -472,7 +498,8 @@ public class TwButton : Button, ITwChrome
 
         bool hasText = !string.IsNullOrEmpty(Text);
         int gap = hasText ? (int)Math.Round(IconSpacing * TwDpi.DeviceDpi(this) / 96f) : 0;
-        int textWidth = hasText ? TextRenderer.MeasureText(graphics, Text, Font, Size.Empty, measure).Width : 0;
+        var shown = ShownText;
+        int textWidth = hasText ? TwText.Measure(graphics, shown, Font, measure, LetterSpacing).Width : 0;
         textWidth = Math.Min(textWidth, Math.Max(0, bounds.Width - iconSize.Width - gap));
         int total = iconSize.Width + gap + textWidth;
 
@@ -491,7 +518,7 @@ public class TwButton : Button, ITwChrome
         if (hasText)
         {
             var flags = (textFlags & ~(TextFormatFlags.HorizontalCenter | TextFormatFlags.Right)) | TextFormatFlags.NoPadding;
-            TextRenderer.DrawText(graphics, Text, Font, textRect, TwDisabledText.TextColor(this), flags);
+            TwText.Draw(graphics, shown, Font, textRect, TwDisabledText.TextColor(this), flags, LetterSpacing);
         }
     }
 }

@@ -29,6 +29,7 @@ public class WinFormsApplier : IStyleApplier
 
         var applied = AppliedTable.GetValue(control, _ => new Applied());
         var original = context.Original;
+        style = TwOpacity.Flatten(control, style);
 
         var (back, fore) = ColorTargets(control, style, context);
         var timing = TransitionTiming(control, style, context);
@@ -62,6 +63,7 @@ public class WinFormsApplier : IStyleApplier
         ApplyChrome(control, style, context, applied, timing);
         if (control is ITwToggle toggle) toggle.SetToggleColors(style.AccentColor, style.FillColor);
         if (control is ITwAnimated animated) animated.SetAnimation(context.DesignMode ? TwAnimation.None : style.Animation ?? TwAnimation.None);
+        if (control is ITwTextStyle textStyled) textStyled.SetTextStyle(TwTextStyle.FromStyle(style));
         if (control is ITwTimed timed) timed.SetTiming(new TwTimingClasses(style.Transition, style.DurationMs, style.DelayMs, style.Easing));
         if (!context.DesignMode && TwNativeTheme.Supports(control))
         {

@@ -193,7 +193,11 @@ The showcase has a form that switches between the presets: `FormWind.Showcase.ex
 | Margin | `m`, `mx`, `my`, `mt`, `mr`, `mb`, `ml` + `-{n}` | `mt-2` = 8 px | `Margin` (in layout panels) |
 | Size | `w-{n}`, `h-{n}` | `h-10` = 40 px | `Width`, `Height` |
 | Border | `border`, `border-{0,2,4,8}`, `border-{color}-{shade}` | `border border-gray-300` | Painted |
-| Corners | `rounded`, `rounded-{none,sm,md,lg,xl,2xl,3xl,full}`, `rounded-[10px]` | `rounded-md` = 6 px | `Region` or owner-draw |
+| Corners | `rounded`, `rounded-{none,sm,md,lg,xl,2xl,3xl,full}`, `rounded-[10px]`; one side or corner: `rounded-{t,r,b,l,tl,tr,br,bl}-{…}` | `rounded-t-xl rounded-b-none` | `Region` or owner-draw |
+| Border style | `border-dashed`, `border-dotted`, `border-solid` | `border-2 border-dashed` | Painted (owner-draw controls, decorated labels and panels) |
+| Opacity | `opacity-0` … `opacity-100` | `opacity-60` | Class colors mixed toward the parent's background |
+| Shadow | `shadow`, `shadow-{sm,md,lg,xl,2xl,none}`, `shadow-[0_4px_12px_#0000001a]` | `shadow-md` | Painted on the parent |
+| Letter case and spacing | `uppercase`, `lowercase`, `capitalize`, `normal-case`, `tracking-{tighter,tight,normal,wide,wider,widest}`, `tracking-[0.08em]` | `uppercase tracking-wide` | `TwButton`, `TwHeading` |
 | Alignment | `text-left`, `text-center`, `text-right` | | `TextAlign` |
 | Other | `cursor-pointer`, `cursor-text`, `hidden`, `visible`, `truncate` | | `Cursor`, `Visible`, `AutoEllipsis` |
 
@@ -616,8 +620,10 @@ tw.SetClasses(pager, "text-gray-700 selected:bg-blue-600 selected:text-white ite
 
 ### Variant order
 
-Later overrides earlier: base → `dark:` → `checked:` → `focus:` → `focus-visible:` → `group-hover:` → `hover:` → `dark:hover:` → `active:` → `disabled:` → `invalid:` → `sm:` → `md:` → `lg:` → `xl:` → `2xl:` → `forced-colors:` (width variants come last, as in Tailwind).
+Later overrides earlier: base → `dark:` → `first:` / `last:` / `odd:` / `even:` / `open:` → `checked:` → `focus:` → `focus-visible:` → `group-hover:` → `hover:` → `dark:hover:` → `active:` → `disabled:` → `invalid:` → `sm:` → `md:` → `lg:` → `xl:` → `2xl:` → `forced-colors:` (width variants come last, as in Tailwind).
 `focus`, `hover` and `active` are not applied while a control is disabled.
+
+**Structural variants:** `first:`, `last:`, `odd:` and `even:` follow the control's place in its parent's `Controls` list (the order flex, grid and `FlowLayoutPanel` lay out; hidden siblings count, as in CSS): `odd:bg-gray-50 even:bg-white` for zebra rows, `last:border-b-0` drops the last row's divider. They are reapplied when a sibling is added, removed or moved (`SetChildIndex`, `BringToFront`). `open:` applies while the drop-down is open: `ComboBox`, `TwSelect`, `TwDatePicker`, `TwPeriodPicker` (`open:ring-2 open:ring-primary-500`). These variants apply before `hover:`, `focus:` and the other states, which override them.
 
 ## Theme file (`tw.config.json`)
 
@@ -640,6 +646,24 @@ Later overrides earlier: base → `dark:` → `checked:` → `focus:` → `focus
 `fontFamily` can be a comma-separated stack (`"Inter, Segoe UI"`): the first installed or registered family is used. Fonts shipped with the application are registered without installation via `"fonts": ["Assets/fonts/Inter-Regular.ttf", "Assets/fonts/Inter-SemiBold.ttf"]` (paths are relative to the theme file; missing files are skipped); in code, `TwFonts.Register(path)`. Fonts are registered with both GDI+ (`PrivateFontCollection`) and GDI (`AddFontResourceEx`, process-private), so they also work in standard controls drawn with `TextRenderer`. Distribute the font license (e.g. SIL OFL) with your application.
 
 **Tailwind v4 palette.** `"palette": "v4"` (in code `new TwTheme(TwPaletteVersion.V4)` or `theme.UsePalette(...)`) uses the v4 shades of the same 22 colors. v4 colors are defined in OKLCH (`TwPaletteV4`); those outside sRGB are approximated with CSS Color 4 gamut mapping, as browsers do, so `blue-500` becomes `#2b7fff` just like on the Tailwind site. Colors in the theme file can also be written as `oklch(62.3% 0.214 259.8)`; in code, `TwOklch.TryParse`. The default components pass the contrast audit with both palettes.
+
+**Design tokens.** A design system's radius, font size, spacing and shadow values are defined by name; classes refer to the names and a value changes in one place. The keys are Tailwind's theme keys, so values can be copied from a Tailwind config:
+
+```jsonc
+{
+  "borderRadius": { "DEFAULT": "6px", "card": 10, "md": "0.5rem" },        // rounded, rounded-card; md replaces the built-in value
+  "fontSize": { "body": "14px", "title": ["20px", "28px"] },              // text-body; the line height in the array is not used yet
+  "spacing": { "gutter": "20px", "4": 18 },                               // p-gutter, gap-gutter, w-gutter …; "4" replaces p-4
+  "boxShadow": { "card": "0 1px 2px rgb(0 0 0 / 0.06), 0 4px 12px -2px #0000001a" }  // shadow-card
+}
+```
+
+- Values are a number (pixels), `"12px"` or `"0.75rem"` (16 px). Names are lowercase letters and digits joined by `-` or `.` (`card-lg`, `1.5`); `DEFAULT` is the value of the bare class (`rounded`, `shadow`). Defining a built-in name (`md`, `lg`) replaces that value.
+- Spacing tokens work in every `p-*`, `m-*`, `gap-*`, `w-*`/`h-*`, `min-*`/`max-*` and `basis-*` class.
+- A shadow is a CSS `box-shadow`: comma-separated layers, each `x y [blur [spread]] [color]`. Colors are `#RRGGBB[AA]` (alpha last, as in CSS), `rgb()`/`rgba()` or `oklch()`; a layer without a color gets `rgb(0 0 0 / 0.1)`. `inset` is not supported. `shadow-red-500/30` recolors every layer of the token.
+- A theme color with the same name comes before a font size token: with a color named `body`, `text-body` is the text color.
+- An undefined name (`rounded-crad`) is reported like any unknown class, with a suggestion (`rounded-card`).
+- In code: `theme.SetRadius("card", 10)`, `SetFontSize("body", 14)`, `SetSpacing("gutter", 20)`, `SetShadow("card", "0 4px 12px rgb(0 0 0 / 0.08)")`; read with `TryGetRadius`, `TryGetFontSize`, `TryGetSpacing`.
 
 The file is added on top of the default palette and components (or the preset chosen with `preset`). For the list of components see [Presets](#presets-and-autostyle) and `TwTheme.DefaultComponents`; the `autoStyle` key changes the AutoStyle mapping. The Designer's preview and lists use the project's theme file too (see [Designer](#designer)). `version` is the file format version (see [API stability](#api-stability)).
 
@@ -697,7 +721,10 @@ A component's colors, type and spacing come from classes: every component class 
 | `TwDataList`, `TwStepper`, `TwSlider`, `TwSelect`, `TwTabStrip`, `TwCalendar`, check boxes, charts | No. They draw themselves; classes only give them colors and fonts. Giving a standard `Label` the `chip` class, for example, does not draw the pill shape, the icon or the ✕. |
 | `TwChip` | Partly: it draws itself, but its icon, dot, ✕ and spacing change with part classes (`icon:`, `dot:`, `remove:`, `gap-*`). `TwPanel` + `TwIcon` + `TwHeading` build it at the same size (the icon size from classes on both sides: `icon:w-3` and `text-xs`); a `Label` for the text measures with GDI padding and comes out 7 px wider and 6 px taller at 96 DPI; focus and the ✕'s keyboard and screen reader behavior exist only in `TwChip`. |
 
-- **Rounded corners:** only `TwButton`, `TwPanel`, `TwTextBox` and `TwPictureBox` draw `rounded-*` smoothly; on standard controls the corner is clipped with a `Region` (no antialiasing).
+- **Rounded corners:** only `TwButton`, `TwPanel`, `TwTextBox` and `TwPictureBox` draw `rounded-*` smoothly; on standard controls the corner is clipped with a `Region` (no antialiasing). Per-corner values (`rounded-t-xl`) are applied by `TwButton`, `TwPanel` and native controls with decorated corners; other owner-draw controls use the largest corner everywhere. The shadow follows the largest corner too. A later `rounded-*` sets all four corners.
+- **Dashed borders:** `border-dashed` and `border-dotted` apply where FormWind draws the border (`TwPanel`, `TwButton`, decorated labels); a native `TextBox` frame stays solid.
+- **Opacity:** a WinForms child window has no alpha of its own and most native controls reject a transparent `BackColor`. So `opacity-*` mixes the colors the classes give (background, text, border, accent, gradient) toward the parent's background and fades the shadow; colors the classes do not give, images, child controls and the parts Windows draws (scrollbars) do not fade. `bg-transparent` stays transparent.
+- **Letter case and spacing:** `uppercase`/`lowercase`/`capitalize` change only the drawing, not the text; case follows the current culture (Turkish `i` → `İ`). `tracking-*` is in em and applies to single-line text; multi-line, right-to-left and `&` mnemonic text is drawn without it. Both are drawn by `TwButton` and the title of `TwHeading`; `AutoSize` follows the drawn text. They do not apply to a native `Label` or `Button`, whose text Windows draws.
 - **Part prefixes:** prefixes such as `label:`, `hint:`, `header:`, `row:` and `item:` apply only on controls that know that part. Giving `setting` to a panel of labels ignores them; give each `Label` its own classes.
 - **Parts of a ready-made component:** to keep the component and change one part, give classes to its exposed parts: `TwSettingRow.CaptionLabel`/`DescriptionLabel`/`UnitLabel`, `TwField.CaptionLabel`/`MessageLabel`, `TwDialog.TitleLabel`/`MessageLabel`, `TwToast.TitleLabel`/`MessageLabel`/`SubtitleLabel`, `TwTabControl.Strip`.
 
@@ -1167,6 +1194,10 @@ In .NET Framework projects, warns when an `InitializeComponent` that uses `SetCl
 
 Warns about malformed arbitrary values in constant class strings given to `TailwindProvider.SetClasses`, `SetColumnClasses`, `SetRowClasses` (the strings inside the rule) and assigned to `Classes` properties: a missing or wrong unit (`duration-[120]` → `duration-[120ms]`, `w-[120]` → `w-[120px]`), unbalanced brackets, a color that is not hex (`bg-[ff0000]` → `bg-[#ff0000]`) and brackets on a class that takes none (`grid-cols-[1fr_2fr]`). Such a class is ignored at run time and reported through `UnknownClasses`. Class names are not checked: a theme file can add colors and components that the analyzer cannot see, so a misspelled name (`bg-blu-600`) is reported at run time with a suggestion. To turn it off: `dotnet_diagnostic.FW004.severity = none` in `.editorconfig`.
 
+### FW005 analyzer
+
+Warns about a part prefix, in a constant string given to `SetClasses`, that the control does not draw: `menu:bg-white` on a `Label` is silently ignored at run time. The message lists the control's parts (`TwSelect`: `arrow:`, `item:`, `menu:`, `top:`). Only arguments whose static type is itself a WinForms or FormWind control are checked; application subclasses, other libraries' controls and base types such as `Control`/`UserControl` are skipped. Turn it off with `dotnet_diagnostic.FW005.severity = none`.
+
 ## Animations and responsive variants
 
 - The tab indicator (underline, pill, segment) slides to the new tab; list row hover backgrounds fade in; skeleton rows (list and grid) pulse gently; the `TwSwitch` knob slides, `TwToast` fades in and out, `TwDialog` and `TwPopover` fade in when they open, and the indeterminate `TwProgress` segment slides along the track. The switch knob, the tab indicator and the list hover follow the control's `duration-*`, `delay-*` and `ease-*` classes; `transition-none` makes them immediate.
@@ -1505,6 +1536,7 @@ dotnet run --project tools/FormWind.Convert -- src/MyApp --write
   - `SetWindowTheme` calls and calls of methods that wrap it; loading RTF (`Rtf`, `SelectedRtf`, `LoadFile`).
 
   On the original KeePass 2.61.1 source it found 82 places, among them everything the manual integration found from screenshots: the group tree color, the entry list item colors, the entry details loaded as RTF, the repeat-password box's error color and the "Tools" button. Types are resolved from field and local declarations; receivers without a found declaration fall under "colors assigned in code". Only C# is scanned.
+- **Importing design tokens (`--tokens`):** `formwind-convert --tokens tokens.json --config tw.config.json` turns a W3C design tokens file (Figma Variables exporters, Tokens Studio) into the theme file's `colors`, `borderRadius`, `fontSize`, `spacing` and `boxShadow` sections (see [Theme file](#theme-file-twconfigjson)). It is a dry run by default and prints the merged file; `--write` updates the file (comments in it are not kept; undo with git). Groups can nest; `$type` is inherited from a parent group and `{group.token}` aliases are resolved. Dimensions are sorted by a word in their path (`radius`, `font-size`, `spacing` …); tokens with no section (durations, font weights, `inset` shadows …) are listed with the reason. Colors with alpha are written as `rgb(r g b / a)`. The result is loaded as a theme before it is written, so a file FormWind cannot read is never saved.
 
 Screenshot of the showcase form (`--controls` opens the controls form):
 

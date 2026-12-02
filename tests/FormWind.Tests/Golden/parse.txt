@@ -222,10 +222,10 @@
     RingWidth = 4
 
 "disabled:opacity-50 disabled:bg-gray-200 disabled:text-gray-400"
-  unknown: disabled:opacity-50
   [Disabled]
     BackColor = #FFE5E7EB
     ForeColor = #FF9CA3AF
+    Opacity = 0.5
 
 "checked:bg-blue-600 invalid:border-red-500"
   [Checked]

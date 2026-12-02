@@ -117,6 +117,20 @@ internal sealed class TwBinding
         // hover'a tepki veren konteynerler bu yüzden çocuklarının MouseEnter'ını da dinler.
         if (IsGroup || _parsed.HasCondition(TwState.Hover | TwState.Active)) HookDescendants(_control);
         else UnhookDescendants();
+        WatchStructure();
+    }
+
+    // first:/last:/odd:/even:/open: follow the siblings and the drop-down only while the classes use them.
+    private TwStructureWatch? _structureWatch;
+
+    private void WatchStructure()
+    {
+        _structureWatch?.Dispose();
+        _structureWatch = null;
+        var used = TwState.None;
+        foreach (var state in new[] { TwState.First, TwState.Last, TwState.Odd, TwState.Even, TwState.Open })
+            if (_parsed.UsesAny(state)) used |= state;
+        if (used != TwState.None) _structureWatch = new TwStructureWatch(_control, used, () => Refresh());
     }
 
     private Action? _reapply;
@@ -263,6 +277,8 @@ internal sealed class TwBinding
         if (_control is CheckBox checkBox) checkBox.CheckedChanged -= OnStateChanged;
         if (_control is RadioButton radioButton) radioButton.CheckedChanged -= OnStateChanged;
         if (_control is ITwCheckable checkable) checkable.CheckedChanged -= OnStateChanged;
+        _structureWatch?.Dispose();
+        _structureWatch = null;
         UnhookDescendants();
     }
 
@@ -316,6 +332,7 @@ internal sealed class TwBinding
             state |= TwState.Checked;
 
         if (_owner.HasError(_control)) state |= TwState.Invalid;
+        if (_structureWatch != null) state |= TwStructureStates.Of(_control);
         if (UsesBreakpoints) state |= TwBreakpoints.For(_control);
         if (UsesMotion) state |= TwMotion.Enabled ? TwState.MotionSafe : TwState.MotionReduce;
 

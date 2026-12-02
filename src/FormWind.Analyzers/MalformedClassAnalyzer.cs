@@ -35,10 +35,11 @@ public sealed class MalformedClassAnalyzer : DiagnosticAnalyzer
 
     // Keyfi değer alan class'lar ve değerin birimi (TwParser'daki düzenli ifadelerle uyumlu).
     private static readonly Regex ArbitraryRx = new Regex(
-        @"^(?<name>duration|delay|text|rounded|(?:min-|max-)?[wh]|[pm][xytrbl]?|gap(?:-[xy])?|basis|bg|border|divide|ring-offset|ring|shadow|from|via|to|fill|accent)-\[(?<inner>[^\[\]]*)\](?<opacity>/\d{1,3})?$",
+        @"^(?<name>duration|delay|text|tracking|rounded(?:-(?:tl|tr|br|bl|t|r|b|l))?|(?:min-|max-)?[wh]|[pm][xytrbl]?|gap(?:-[xy])?|basis|bg|border|divide|ring-offset|ring|shadow|from|via|to|fill|accent)-\[(?<inner>[^\[\]]*)\](?<opacity>/\d{1,3})?$",
         RegexOptions.CultureInvariant);
 
     private static readonly Regex NumberRx = new Regex(@"^(?<number>\d+(?:\.\d+)?)\s*(?<unit>[A-Za-z%]*)$", RegexOptions.CultureInvariant);
+    private static readonly Regex EmRx = new Regex(@"^-?\d{1,2}(?:\.\d{1,3})?em$", RegexOptions.CultureInvariant);
     private static readonly Regex HexRx = new Regex(@"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$", RegexOptions.CultureInvariant);
     private static readonly Regex BareHexRx = new Regex(@"^(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$", RegexOptions.CultureInvariant);
 
@@ -128,12 +129,17 @@ public sealed class MalformedClassAnalyzer : DiagnosticAnalyzer
         {
             if (utility.IndexOf("-[", StringComparison.Ordinal) < 0 || !utility.EndsWith("]", StringComparison.Ordinal))
                 return "the brackets must wrap the whole value, as in 'w-[120px]'.";
-            return "arbitrary values are supported only for duration, delay, text size and color, rounded, width, height, padding, margin, gap, basis and colors.";
+            return "arbitrary values are supported only for duration, delay, text size and color, tracking, rounded, width, height, padding, margin, gap, basis, shadow and colors.";
         }
 
         var name = match.Groups["name"].Value;
         var inner = match.Groups["inner"].Value.Trim();
         var opacity = match.Groups["opacity"].Value;
+
+        // shadow-[0_4px_12px_#0001]: a CSS box-shadow with '_' for spaces; its parts are checked when the class is parsed.
+        if (name == "shadow" && inner.IndexOf('_') >= 0) return opacity.Length == 0 ? null : "a shadow value takes no '/opacity'; put the alpha in its color.";
+        if (name == "tracking")
+            return EmRx.IsMatch(inner) ? null : "letter spacing is given in em, as in 'tracking-[0.08em]'.";
         bool isColor = ColorNames.Contains(name) || name == "text" && inner.StartsWith("#", StringComparison.Ordinal);
 
         if (isColor)

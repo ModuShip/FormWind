@@ -15,7 +15,7 @@ namespace FormWind;
 [ToolboxItem(true)]
 [Description("Two-line title: a title and a muted subtitle, both ending with an ellipsis.")]
 [DefaultProperty(nameof(Text))]
-public class TwHeading : Control
+public class TwHeading : Control, ITwTextStyle
 {
     private const TextFormatFlags Flags = TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis;
 
@@ -129,7 +129,21 @@ public class TwHeading : Control
 
     private int Scale(int pixels) => (int)Math.Round(pixels * TwDpi.DeviceDpi(this) / 96f);
 
-    private Size TitleSize => TextRenderer.MeasureText(Text.Length > 0 ? Text : " ", Font, Size.Empty, Flags & ~TextFormatFlags.EndEllipsis);
+    private TwTextStyle _textStyle;
+
+    void ITwTextStyle.SetTextStyle(TwTextStyle style)
+    {
+        if (_textStyle.Equals(style)) return;
+        _textStyle = style;
+        ContentChanged();
+    }
+
+    // The title as drawn (uppercase, letter spacing); the subtitle keeps its own text.
+    private string ShownTitle => _textStyle.Apply(Text);
+
+    private float LetterSpacing => _textStyle.SpacingPixels(Font, TwDpi.DeviceDpi(this));
+
+    private Size TitleSize => TwText.Measure(null, Text.Length > 0 ? ShownTitle : " ", Font, Flags & ~TextFormatFlags.EndEllipsis, LetterSpacing);
 
     private Size SubtitleSize => HasSubtitle ? TextRenderer.MeasureText(_subtitle, EffectiveSubtitleFont, Size.Empty, Flags & ~TextFormatFlags.EndEllipsis) : Size.Empty;
 
@@ -186,7 +200,7 @@ public class TwHeading : Control
         int total = title.Height + (HasSubtitle ? Scale(_lineGap) + subtitle.Height : 0);
         int top = content.Top + Math.Max(0, (content.Height - total) / 2);
         var color = Enabled ? ForeColor : TwCharts.Blend(ForeColor, TwCharts.Surface(this), 0.5f);
-        TextRenderer.DrawText(e.Graphics, Text, Font, new Rectangle(content.Left, top, content.Width, title.Height), color, flags);
+        TwText.Draw(e.Graphics, ShownTitle, Font, new Rectangle(content.Left, top, content.Width, title.Height), color, flags, LetterSpacing);
         if (HasSubtitle)
         {
             var bounds = new Rectangle(content.Left, top + title.Height + Scale(_lineGap), content.Width, subtitle.Height);

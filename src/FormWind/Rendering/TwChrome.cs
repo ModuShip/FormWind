@@ -14,6 +14,9 @@ public enum TwShadowSize
     Lg,
     Xl,
     Xl2,
+
+    /// <summary>Layers given as a CSS <c>box-shadow</c>: a theme shadow (<c>shadow-card</c>) or an arbitrary one (<c>shadow-[…]</c>).</summary>
+    Custom,
 }
 
 public enum TwGradientDirection
@@ -91,19 +94,38 @@ public readonly struct TwGradient : IEquatable<TwGradient>
 public readonly struct TwChrome : IEquatable<TwChrome>
 {
     public TwChrome(float radius, float left, float top, float right, float bottom, Color borderColor, TwGradient? gradient = null)
+        : this(radius, left, top, right, bottom, borderColor, gradient, corners: null, TwBorderStyle.Solid)
     {
-        Radius = radius;
+    }
+
+    private TwChrome(float radius, float left, float top, float right, float bottom, Color borderColor, TwGradient? gradient,
+        TwCorners? corners, TwBorderStyle borderStyle)
+    {
+        // With per-corner radii Radius is the largest one, so "is it rounded" checks keep working.
+        Radius = corners is TwCorners c && !c.IsUniform ? c.Max : radius;
         BorderLeft = left;
         BorderTop = top;
         BorderRight = right;
         BorderBottom = bottom;
         BorderColor = borderColor;
         Gradient = gradient;
+        _corners = corners is TwCorners own && !own.IsUniform ? own : null;
+        BorderStyle = borderStyle;
     }
+
+    // Null when every corner has Radius.
+    private readonly TwCorners? _corners;
 
     public static TwChrome None => new TwChrome(0, 0, 0, 0, 0, Color.Empty);
 
+    /// <summary>The corner radius; with per-corner radii (<c>rounded-t-lg</c>) the largest one.</summary>
     public float Radius { get; }
+
+    /// <summary>The radius of each corner (<c>rounded-t-lg</c>, <c>rounded-bl-none</c>); every corner is <see cref="Radius"/> without them.</summary>
+    internal TwCorners Corners => _corners ?? TwCorners.Uniform(Radius);
+
+    /// <summary><c>border-dashed</c>, <c>border-dotted</c>; <see cref="TwBorderStyle.Solid"/> by default.</summary>
+    internal TwBorderStyle BorderStyle { get; }
     public float BorderLeft { get; }
     public float BorderTop { get; }
     public float BorderRight { get; }
@@ -120,26 +142,70 @@ public readonly struct TwChrome : IEquatable<TwChrome>
     {
         float all = style.BorderWidth ?? 0;
         float Side(int? side) => (side ?? all) * scale;
+        float radius = (style.Radius ?? 0) * scale;
+        float Corner(int? corner) => corner.HasValue ? corner.Value * scale : radius;
+        var corners = new TwCorners(
+            Corner(style.RadiusTopLeft), Corner(style.RadiusTopRight), Corner(style.RadiusBottomRight), Corner(style.RadiusBottomLeft));
         return new TwChrome(
-            (style.Radius ?? 0) * scale,
+            radius,
             Side(style.BorderSides.Left),
             Side(style.BorderSides.Top),
             Side(style.BorderSides.Right),
             Side(style.BorderSides.Bottom),
             style.BorderColor ?? defaultBorderColor,
-            TwGradient.FromStyle(style));
+            TwGradient.FromStyle(style),
+            corners,
+            style.BorderStyle ?? TwBorderStyle.Solid);
     }
 
     /// <summary>The same chrome with another border color (a frame of a border color transition).</summary>
     internal TwChrome WithBorderColor(Color color) =>
-        new TwChrome(Radius, BorderLeft, BorderTop, BorderRight, BorderBottom, color, Gradient);
+        new TwChrome(Radius, BorderLeft, BorderTop, BorderRight, BorderBottom, color, Gradient, _corners, BorderStyle);
 
     public bool Equals(TwChrome other) =>
         Radius == other.Radius && BorderLeft == other.BorderLeft && BorderTop == other.BorderTop
         && BorderRight == other.BorderRight && BorderBottom == other.BorderBottom
-        && BorderColor.ToArgb() == other.BorderColor.ToArgb() && Nullable.Equals(Gradient, other.Gradient);
+        && BorderColor.ToArgb() == other.BorderColor.ToArgb() && Nullable.Equals(Gradient, other.Gradient)
+        && Corners.Equals(other.Corners) && BorderStyle == other.BorderStyle;
 
     public override bool Equals(object? obj) => obj is TwChrome other && Equals(other);
 
     public override int GetHashCode() => Radius.GetHashCode() ^ BorderColor.ToArgb() ^ BorderTop.GetHashCode();
+}
+
+/// <summary>The radius of each corner, clockwise from the top left. Values are DPI-scaled pixels.</summary>
+internal readonly struct TwCorners : IEquatable<TwCorners>
+{
+    public TwCorners(float topLeft, float topRight, float bottomRight, float bottomLeft)
+    {
+        TopLeft = Math.Max(0f, topLeft);
+        TopRight = Math.Max(0f, topRight);
+        BottomRight = Math.Max(0f, bottomRight);
+        BottomLeft = Math.Max(0f, bottomLeft);
+    }
+
+    public static TwCorners Uniform(float radius) => new TwCorners(radius, radius, radius, radius);
+
+    public float TopLeft { get; }
+    public float TopRight { get; }
+    public float BottomRight { get; }
+    public float BottomLeft { get; }
+
+    public float Max => Math.Max(Math.Max(TopLeft, TopRight), Math.Max(BottomRight, BottomLeft));
+
+    public bool IsUniform => TopLeft == TopRight && TopRight == BottomRight && BottomRight == BottomLeft;
+
+    /// <summary>Each corner limited like <see cref="TwPainter.EffectiveRadius"/> (half of the shorter side), then shrunk by <paramref name="inset"/>.</summary>
+    public TwCorners Effective(Size size, float inset = 0)
+    {
+        float Fit(float radius) => Math.Max(0f, TwPainter.EffectiveRadius(radius, size) - inset);
+        return new TwCorners(Fit(TopLeft), Fit(TopRight), Fit(BottomRight), Fit(BottomLeft));
+    }
+
+    public bool Equals(TwCorners other) =>
+        TopLeft == other.TopLeft && TopRight == other.TopRight && BottomRight == other.BottomRight && BottomLeft == other.BottomLeft;
+
+    public override bool Equals(object? obj) => obj is TwCorners other && Equals(other);
+
+    public override int GetHashCode() => TopLeft.GetHashCode() ^ (TopRight.GetHashCode() * 3) ^ (BottomRight.GetHashCode() * 7) ^ (BottomLeft.GetHashCode() * 11);
 }

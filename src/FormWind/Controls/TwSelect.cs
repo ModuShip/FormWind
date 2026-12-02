@@ -22,7 +22,7 @@ namespace FormWind;
 [DefaultEvent(nameof(SelectedIndexChanged))]
 [DefaultProperty(nameof(Items))]
 [Description("Stylable drop-down list.")]
-public partial class TwSelect : Control, ITwChrome
+public partial class TwSelect : Control, ITwChrome, ITwOpenable
 {
     private readonly List<string> _items = new List<string>();
     private TwChrome _chrome = TwChrome.None;
@@ -229,7 +229,24 @@ public partial class TwSelect : Control, ITwChrome
             _menu.Opened += (_, _) => box.Focus();
         }
         _menu.MinimumSize = new Size(Width, 0);
+        _menu.Closed += (_, _) => _openChanged?.Invoke(this, EventArgs.Empty);
         _menu.Show(this, new Point(0, Height + 2));
+        _openChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    // open: follows the menu (a derived picker's own drop-down, see TwPeriodPicker).
+    private EventHandler? _openChanged;
+
+    private protected virtual bool DropDownIsOpen => _menu?.Visible == true;
+
+    private protected void RaiseOpenChanged() => _openChanged?.Invoke(this, EventArgs.Empty);
+
+    bool ITwOpenable.IsOpen => DropDownIsOpen;
+
+    event EventHandler? ITwOpenable.OpenChanged
+    {
+        add => _openChanged += value;
+        remove => _openChanged -= value;
     }
 
     /// <summary>Shows only the menu items that contain <paramref name="filter"/> (ignoring case and accents).</summary>

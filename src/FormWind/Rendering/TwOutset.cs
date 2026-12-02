@@ -11,23 +11,62 @@ using System.Windows.Forms;
 
 namespace FormWind;
 
-/// <summary>A shadow layer (CSS box-shadow): vertical offset, blur, spread and color. Values are in pixels.</summary>
+/// <summary>A shadow layer (CSS box-shadow): horizontal and vertical offset, blur, spread and color. Values are in pixels.</summary>
 internal readonly struct TwShadowLayer : IEquatable<TwShadowLayer>
 {
     public TwShadowLayer(float offsetY, float blur, float spread, Color color)
+        : this(0, offsetY, blur, spread, color)
     {
+    }
+
+    public TwShadowLayer(float offsetX, float offsetY, float blur, float spread, Color color)
+    {
+        OffsetX = offsetX;
         OffsetY = offsetY;
         Blur = blur;
         Spread = spread;
         Color = color;
     }
 
+    public float OffsetX { get; }
     public float OffsetY { get; }
     public float Blur { get; }
     public float Spread { get; }
     public Color Color { get; }
 
-    public TwShadowLayer Scale(float scale) => new TwShadowLayer(OffsetY * scale, Blur * scale, Spread * scale, Color);
+    public TwShadowLayer Scale(float scale) =>
+        new TwShadowLayer(OffsetX * scale, OffsetY * scale, Blur * scale, Spread * scale, Color);
+
+    public TwShadowLayer WithColor(Color color) => new TwShadowLayer(OffsetX, OffsetY, Blur, Spread, color);
+
+    /// <summary>
+    /// The layers of a style: its custom layers (a theme shadow or <c>shadow-[…]</c>) or the preset of its size. A shadow color
+    /// (<c>shadow-red-500/30</c>) replaces the color of every layer, as in Tailwind.
+    /// </summary>
+    public static TwShadowLayer[] Resolve(TwStyle style)
+    {
+        var size = style.Shadow ?? TwShadowSize.None;
+        if (size != TwShadowSize.Custom) return Faded(Preset(size, style.ShadowColor), style.Opacity);
+
+        var custom = style.CustomShadow ?? Array.Empty<TwShadowLayer>();
+        var layers = new TwShadowLayer[custom.Length];
+        for (int i = 0; i < layers.Length; i++)
+            layers[i] = style.ShadowColor is Color color ? custom[i].WithColor(color) : custom[i];
+        return Faded(layers, style.Opacity);
+    }
+
+    // opacity-*: the shadow fades with the control (its colors are mixed toward the parent; a shadow has no color of its own
+    // to mix, so its alpha is scaled).
+    private static TwShadowLayer[] Faded(TwShadowLayer[] layers, float? opacity)
+    {
+        if (opacity is not float amount || amount >= 1f) return layers;
+        for (int i = 0; i < layers.Length; i++)
+        {
+            var color = layers[i].Color;
+            layers[i] = layers[i].WithColor(Color.FromArgb((int)Math.Round(color.A * Math.Max(0f, amount)), color));
+        }
+        return layers;
+    }
 
     /// <summary>Tailwind v3 shadow presets; <paramref name="color"/> replaces the layer colors when given.</summary>
     public static TwShadowLayer[] Preset(TwShadowSize size, Color? color)
@@ -46,11 +85,13 @@ internal readonly struct TwShadowLayer : IEquatable<TwShadowLayer>
     }
 
     public bool Equals(TwShadowLayer other) =>
-        OffsetY == other.OffsetY && Blur == other.Blur && Spread == other.Spread && Color.ToArgb() == other.Color.ToArgb();
+        OffsetX == other.OffsetX && OffsetY == other.OffsetY && Blur == other.Blur && Spread == other.Spread
+        && Color.ToArgb() == other.Color.ToArgb();
 
     public override bool Equals(object? obj) => obj is TwShadowLayer other && Equals(other);
 
-    public override int GetHashCode() => OffsetY.GetHashCode() ^ (Blur.GetHashCode() * 7) ^ Color.ToArgb();
+    public override int GetHashCode() =>
+        OffsetY.GetHashCode() ^ (OffsetX.GetHashCode() * 3) ^ (Blur.GetHashCode() * 7) ^ Color.ToArgb();
 }
 
 /// <summary>
@@ -106,17 +147,18 @@ internal sealed class TwOutsetSpec : IEquatable<TwOutsetSpec>
             float frame = Math.Max(Math.Max(inset.Left, inset.Right), Math.Max(inset.Top, inset.Bottom));
             float extent = frame + RingWidth + RingOffset;
             foreach (var layer in Shadows)
-                extent = Math.Max(extent, frame + layer.Blur + Math.Max(0, layer.Spread) + Math.Abs(layer.OffsetY));
+                extent = Math.Max(extent, frame + layer.Blur + Math.Max(0, layer.Spread)
+                    + Math.Max(Math.Abs(layer.OffsetX), Math.Abs(layer.OffsetY)));
             return (int)Math.Ceiling(extent) + 2;
         }
     }
 
     public static TwOutsetSpec FromStyle(TwStyle style, float scale)
     {
-        var layers = TwShadowLayer.Preset(style.Shadow ?? TwShadowSize.None, style.ShadowColor);
+        var layers = TwShadowLayer.Resolve(style);
         for (int i = 0; i < layers.Length; i++) layers[i] = layers[i].Scale(scale);
         return new TwOutsetSpec(
-            (style.Radius ?? 0) * scale,
+            style.MaxCornerRadius * scale,
             layers,
             (style.RingWidth ?? 0) * scale,
             style.RingColor ?? DefaultRingColor,
@@ -636,7 +678,7 @@ internal static class TwShadowRenderer
         if (layer.Color.A == 0 || opacity <= 0f) return;
         var spread = layer.Spread;
         var rect = RectangleF.Inflate(bounds, spread, spread);
-        rect.Offset(0, layer.OffsetY);
+        rect.Offset(layer.OffsetX, layer.OffsetY);
         if (rect.Width <= 0 || rect.Height <= 0) return;
 
         int blur = (int)Math.Ceiling(layer.Blur);

@@ -7,6 +7,24 @@ All notable changes to FormWind are documented in this file. The format follows
 
 ### Added
 
+- Design tokens in `tw.config.json`: `borderRadius`, `fontSize`, `spacing` and `boxShadow` (Tailwind's theme keys) define
+  named values for `rounded-card`, `text-body`, `p-gutter`, `shadow-card` …; `DEFAULT` sets the bare `rounded` / `shadow`
+  and a built-in name (`md`) replaces that value. Shadows are CSS `box-shadow` lists with horizontal offsets and
+  `#RRGGBBAA` / `rgb()` / `oklch()` colors. In code: `TwTheme.SetRadius`, `SetFontSize`, `SetSpacing`, `SetShadow` and the
+  `TryGet…` readers; `TwShadowSize.Custom`.
+- `formwind-convert --tokens tokens.json [--config tw.config.json] [--write]` imports W3C design tokens (Figma Variables
+  exporters, Tokens Studio): colors, radii, font sizes, spacing and shadows, with aliases and inherited `$type`; tokens
+  that fit no section are listed. Theme colors may be written as `rgb(r g b / a)`.
+- Classes: per-corner radius `rounded-{t,r,b,l,tl,tr,br,bl}-*` (TwButton, TwPanel, decorated native controls),
+  `border-dashed` / `border-dotted` / `border-solid`, `opacity-*` (class colors mixed toward the parent's background, so
+  native controls fade too), `shadow-[…]` (CSS box-shadow), and on TwButton and TwHeading `uppercase` / `lowercase` /
+  `capitalize` / `normal-case` and `tracking-*` / `tracking-[0.08em]`. `TwStyle` gains `RadiusTopLeft` …, `BorderStyle`,
+  `Opacity`, `LetterSpacing` and `TextTransform`. FW004 accepts the new arbitrary values.
+- Variants `first:`, `last:`, `odd:`, `even:` (place in the parent's `Controls` order, reapplied when siblings are added,
+  removed or moved) and `open:` (ComboBox, TwSelect, TwDatePicker, TwPeriodPicker drop-down open); `TwState.First`,
+  `Last`, `Odd`, `Even`, `Open`, `Positions`.
+- FW005 analyzer: a part prefix (`menu:`, `label:` …) given to a control that does not draw that part.
+
 - `TwAutoTheme.RescaleFontForms` / `TailwindProvider.RescaleFontForms`: `AutoScaleMode.Font` forms are rescaled to their
   font classes again, as before 0.2.0 (window sizes as in 0.1.x).
 - `TailwindProvider.PreserveFontSize` / `TwAutoTheme.PreserveFontSize` (default `true`): with `PreserveLayout`, `false`
@@ -37,6 +55,9 @@ All notable changes to FormWind are documented in this file. The format follows
 
 ### Changed
 
+- `opacity-*`, `tracking-*`, `uppercase` and the other classes above were unknown before and are now applied (golden
+  parse file updated: `disabled:opacity-50`). Variants apply in an explicit order that keeps the old one and puts the new
+  `first:` / `last:` / `odd:` / `even:` / `open:` right after `dark:`.
 - **Breaking:** `TwDialog` shows its title once, above the message; the window's title bar stays empty. Set
   `TitlePlacement = TwDialogTitle.Both` for the 0.2.0 look or `Caption` for the `MessageBox` one.
 - `TwDialog.Show` and `Prompt` can be called from any thread, like `MessageBox.Show`: they run on the owner's UI thread,

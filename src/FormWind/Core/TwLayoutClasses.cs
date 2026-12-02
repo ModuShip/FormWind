@@ -30,11 +30,13 @@ internal static class TwLayoutClasses
         RegexOptions.CultureInvariant);
 
     /// <summary>The classes without the layout classes.</summary>
-    public static string Strip(string? classes, bool fontSizes = true)
+    public static string Strip(string? classes, bool fontSizes = true) => Strip(classes, fontSizes, theme: null);
+
+    private static string Strip(string? classes, bool fontSizes, TwTheme? theme)
     {
         if (string.IsNullOrWhiteSpace(classes)) return classes ?? "";
         var kept = classes!.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
-            .Where(c => !IsLayout(c, fontSizes));
+            .Where(c => !IsLayout(c, fontSizes, theme));
         return string.Join(" ", kept);
     }
 
@@ -43,16 +45,22 @@ internal static class TwLayoutClasses
     /// <c>input</c> (also given by <see cref="TailwindProvider.AutoStyle"/>) carries padding and heights of its own.
     /// </summary>
     public static string Strip(string? classes, TwTheme theme, bool fontSizes = true) =>
-        Strip(TwParser.ExpandComponents(classes, theme), fontSizes);
+        Strip(TwParser.ExpandComponents(classes, theme), fontSizes, theme);
 
-    /// <summary>Whether the class sets a size, spacing, layout or (with <paramref name="fontSizes"/>) font size.</summary>
-    public static bool IsLayout(string token, bool fontSizes = true)
+    /// <summary>
+    /// Whether the class sets a size, spacing, layout or (with <paramref name="fontSizes"/>) font size; a font size token
+    /// (<c>text-body</c>) is recognized when the <paramref name="theme"/> is given.
+    /// </summary>
+    public static bool IsLayout(string token, bool fontSizes = true, TwTheme? theme = null)
     {
         int colon = LastVariantColon(token);
         var utility = colon < 0 ? token : token.Substring(colon + 1);
         utility = utility.TrimStart('!', '-');
-        return Layout.IsMatch(utility) || (fontSizes && FontSize.IsMatch(utility));
+        return Layout.IsMatch(utility) || (fontSizes && (FontSize.IsMatch(utility) || IsFontSizeToken(utility, theme)));
     }
+
+    private static bool IsFontSizeToken(string utility, TwTheme? theme) =>
+        theme != null && utility.StartsWith("text-", StringComparison.Ordinal) && theme.TryGetFontSize(utility.Substring(5), out _);
 
     // The colon that ends the variants; colons inside [arbitrary values] belong to the value.
     private static int LastVariantColon(string token)

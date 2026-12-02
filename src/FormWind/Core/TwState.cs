@@ -3,8 +3,9 @@
 namespace FormWind;
 
 /// <summary>
-/// State flags used to resolve styles. The values also define the order in which variants
-/// apply: a higher bit applies later (and overrides earlier ones).
+/// State flags used to resolve styles. Variants apply in a fixed order, a later one overriding earlier ones: dark, the
+/// structural states (first, last, odd, even, open), then checked, focus … forced-colors, which is the bit order of the
+/// older flags.
 /// </summary>
 [Flags]
 public enum TwState
@@ -59,6 +60,24 @@ public enum TwState
 
     /// <summary>Animations are off (<c>motion-reduce:</c>; see <see cref="TwMotion.Enabled"/>).</summary>
     MotionReduce = 1 << 18,
+
+    /// <summary>The control is its parent's first child in <c>Controls</c> order, the order flex and grid lay out (<c>first:</c>).</summary>
+    First = 1 << 19,
+
+    /// <summary>The control is its parent's last child in <c>Controls</c> order (<c>last:</c>).</summary>
+    Last = 1 << 20,
+
+    /// <summary>The 1st, 3rd, 5th … child in <c>Controls</c> order (<c>odd:</c>).</summary>
+    Odd = 1 << 21,
+
+    /// <summary>The 2nd, 4th, 6th … child in <c>Controls</c> order (<c>even:</c>).</summary>
+    Even = 1 << 22,
+
+    /// <summary>The control's drop-down is open: ComboBox, TwSelect, TwDatePicker, TwPeriodPicker (<c>open:</c>).</summary>
+    Open = 1 << 23,
+
+    /// <summary>The states from the control's place among its siblings.</summary>
+    Positions = First | Last | Odd | Even,
 
     /// <summary>All width breakpoints.</summary>
     Breakpoints = Sm | Md | Lg | Xl | Xxl,

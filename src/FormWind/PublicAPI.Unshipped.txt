@@ -157,3 +157,43 @@ override FormWind.TwStepDots.OnMouseClick(System.Windows.Forms.MouseEventArgs! e
 FormWind.TwStepEventArgs
 FormWind.TwStepEventArgs.TwStepEventArgs(int index) -> void
 FormWind.TwStepEventArgs.Index.get -> int
+const FormWind.TwTheme.DefaultTokenName = "DEFAULT" -> string!
+FormWind.TwShadowSize.Custom = 7 -> FormWind.TwShadowSize
+FormWind.TwTheme.SetFontSize(string! name, float pixels) -> void
+FormWind.TwTheme.SetRadius(string! name, int pixels) -> void
+FormWind.TwTheme.SetShadow(string! name, string! value) -> void
+FormWind.TwTheme.SetSpacing(string! name, int pixels) -> void
+FormWind.TwTheme.TryGetFontSize(string! name, out float pixels) -> bool
+FormWind.TwTheme.TryGetRadius(string! name, out int pixels) -> bool
+FormWind.TwTheme.TryGetSpacing(string! name, out int pixels) -> bool
+FormWind.TwBorderStyle
+FormWind.TwBorderStyle.Dashed = 1 -> FormWind.TwBorderStyle
+FormWind.TwBorderStyle.Dotted = 2 -> FormWind.TwBorderStyle
+FormWind.TwBorderStyle.Solid = 0 -> FormWind.TwBorderStyle
+FormWind.TwTextTransform
+FormWind.TwTextTransform.Capitalize = 3 -> FormWind.TwTextTransform
+FormWind.TwTextTransform.Lowercase = 2 -> FormWind.TwTextTransform
+FormWind.TwTextTransform.None = 0 -> FormWind.TwTextTransform
+FormWind.TwTextTransform.Uppercase = 1 -> FormWind.TwTextTransform
+FormWind.TwStyle.BorderStyle.get -> FormWind.TwBorderStyle?
+FormWind.TwStyle.BorderStyle.set -> void
+FormWind.TwStyle.LetterSpacing.get -> float?
+FormWind.TwStyle.LetterSpacing.set -> void
+FormWind.TwStyle.Opacity.get -> float?
+FormWind.TwStyle.Opacity.set -> void
+FormWind.TwStyle.RadiusBottomLeft.get -> int?
+FormWind.TwStyle.RadiusBottomLeft.set -> void
+FormWind.TwStyle.RadiusBottomRight.get -> int?
+FormWind.TwStyle.RadiusBottomRight.set -> void
+FormWind.TwStyle.RadiusTopLeft.get -> int?
+FormWind.TwStyle.RadiusTopLeft.set -> void
+FormWind.TwStyle.RadiusTopRight.get -> int?
+FormWind.TwStyle.RadiusTopRight.set -> void
+FormWind.TwStyle.TextTransform.get -> FormWind.TwTextTransform?
+FormWind.TwStyle.TextTransform.set -> void
+FormWind.TwState.Even = 4194304 -> FormWind.TwState
+FormWind.TwState.First = 524288 -> FormWind.TwState
+FormWind.TwState.Last = 1048576 -> FormWind.TwState
+FormWind.TwState.Odd = 2097152 -> FormWind.TwState
+FormWind.TwState.Open = 8388608 -> FormWind.TwState
+FormWind.TwState.Positions = FormWind.TwState.First | FormWind.TwState.Last | FormWind.TwState.Odd | FormWind.TwState.Even -> FormWind.TwState

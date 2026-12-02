@@ -16,7 +16,7 @@ namespace FormWind;
 [DefaultEvent(nameof(ValueChanged))]
 [DefaultProperty(nameof(Value))]
 [Description("Stylable date picker.")]
-public class TwDatePicker : TwTextBox
+public class TwDatePicker : TwTextBox, ITwOpenable
 {
     private DateTime? _value;
     private string _format = "d";
@@ -105,12 +105,25 @@ public class TwDatePicker : TwTextBox
 
     public void ShowCalendar() => EnsurePopover().Show(this);
 
+    // open: follows the calendar popover.
+    private EventHandler? _openChanged;
+
+    bool ITwOpenable.IsOpen => DroppedDown;
+
+    event EventHandler? ITwOpenable.OpenChanged
+    {
+        add => _openChanged += value;
+        remove => _openChanged -= value;
+    }
+
     private TwPopover EnsurePopover()
     {
         if (_popover is not null) return _popover;
         var calendar = _calendar = new TwCalendar();
         var popover = _popover = new TwPopover { Content = calendar };
         popover.Opening += (_, _) => PrepareCalendar(calendar);
+        popover.Opened += (_, _) => _openChanged?.Invoke(this, EventArgs.Empty);
+        popover.Closed += (_, _) => _openChanged?.Invoke(this, EventArgs.Empty);
         calendar.DateSelected += (_, _) =>
         {
             Value = calendar.SelectedDate;

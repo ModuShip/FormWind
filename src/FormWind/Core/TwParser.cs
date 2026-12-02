@@ -18,27 +18,38 @@ internal static class TwParser
 
     private static readonly char[] Separators = { ' ', '\t', '\r', '\n' };
 
+    // A theme token name after a class prefix (p-gutter, rounded-card-lg, text-body): see TwTheme.SetSpacing and the like.
+    private const string TokenName = @"[a-z0-9]+(?:[.-][a-z0-9]+)*";
+    private const string SpacingValue = @"\d+(?:\.5)?|px|\[\d+px\]|" + TokenName;
+    // A step of the spacing scale without a theme token: whole and half units (p-4, p-0.5).
+    private static readonly Regex ScaleStepRx = new Regex(@"^\d+(?:\.5)?$", Options);
+
     // Renk class'ları: önek-renk[-ton][/saydamlık] ya da önek-[#hex][/saydamlık]. "ring-offset", "ring"den önce denenmeli.
     private const string ColorTargets = "bg|text|border|divide|ring-offset|ring|shadow|from|via|to|fill|accent";
     private static readonly Regex ColorRx = new Regex(@"^(" + ColorTargets + @")-([a-z][a-z0-9]*)(?:-(\d{2,3}))?(?:/(\d{1,3}))?$", Options);
     private static readonly Regex ArbitraryColorRx = new Regex(@"^(" + ColorTargets + @")-\[(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})\](?:/(\d{1,3}))?$", Options);
     private static readonly Regex BorderSideRx = new Regex(@"^border-([xytrbl])(?:-(0|2|4|8))?$", Options);
-    private static readonly Regex ShadowRx = new Regex(@"^shadow(?:-(sm|md|lg|xl|2xl|none))?$", Options);
+    private static readonly Regex ShadowRx = new Regex(@"^shadow(?:-(" + TokenName + "))?$", Options);
     private static readonly Regex RingRx = new Regex(@"^ring(?:-(0|1|2|4|8))?$", Options);
     private static readonly Regex RingOffsetRx = new Regex(@"^ring-offset-(0|1|2|4|8)$", Options);
     private static readonly Regex GradientRx = new Regex(@"^bg-gradient-to-(r|l|t|b|tr|tl|br|bl)$", Options);
     private static readonly Regex DurationRx = new Regex(@"^(duration|delay)-(0|75|100|150|200|300|500|700|1000|\[\d+ms\])$", Options);
     private static readonly Regex FontSizeRx = new Regex(@"^text-(xs|sm|base|lg|xl|2xl|3xl|4xl|\[\d{1,3}(?:\.\d{1,2})?px\])$", Options);
-    private static readonly Regex SpacingRx = new Regex(@"^([pm])([xytrbl]?)-(\d+(?:\.5)?|px|\[\d+px\])$", Options);
-    private static readonly Regex SizeRx = new Regex(@"^([wh])-(\d+(?:\.5)?|px|\[\d+px\]|full|\d+/\d+)$", Options);
-    private static readonly Regex MinMaxRx = new Regex(@"^(min|max)-([wh])-(\d+(?:\.5)?|px|\[\d+px\]|xs|sm|md|lg|xl|2xl|3xl|4xl|5xl|6xl|7xl)$", Options);
-    private static readonly Regex GapRx = new Regex(@"^gap(?:-([xy]))?-(\d+(?:\.5)?|px|\[\d+px\])$", Options);
-    private static readonly Regex BasisRx = new Regex(@"^basis-(\d+(?:\.5)?|px|\[\d+px\]|full|auto|\d+/\d+)$", Options);
+    private static readonly Regex SpacingRx = new Regex(@"^([pm])([xytrbl]?)-(" + SpacingValue + ")$", Options);
+    private static readonly Regex SizeRx = new Regex(@"^([wh])-(" + SpacingValue + @"|\d+/\d+)$", Options);
+    private static readonly Regex MinMaxRx = new Regex(@"^(min|max)-([wh])-(" + SpacingValue + ")$", Options);
+    private static readonly Regex GapRx = new Regex(@"^gap(?:-([xy]))?-(" + SpacingValue + ")$", Options);
+    private static readonly Regex BasisRx = new Regex(@"^basis-(" + SpacingValue + @"|\d+/\d+)$", Options);
     private static readonly Regex GridColumnsRx = new Regex(@"^grid-cols-(\d{1,2})$", Options);
     private static readonly Regex ColumnSpanRx = new Regex(@"^col-span-(\d{1,2}|full)$", Options);
     private static readonly Regex GridRowsRx = new Regex(@"^grid-rows-(\d{1,2})$", Options);
     private static readonly Regex RowSpanRx = new Regex(@"^row-span-(\d{1,2}|full)$", Options);
-    private static readonly Regex RadiusRx = new Regex(@"^rounded(?:-(none|sm|md|lg|xl|2xl|3xl|full|\[\d+px\]))?$", Options);
+    private static readonly Regex RadiusRx = new Regex(@"^rounded(?:-(\[\d+px\]|" + TokenName + "))?$", Options);
+    private static readonly Regex CornerRadiusRx = new Regex(@"^rounded-(tl|tr|br|bl|t|r|b|l)(?:-(\[\d+px\]|" + TokenName + "))?$", Options);
+    private static readonly Regex OpacityRx = new Regex(@"^opacity-(\d{1,3})$", Options);
+    private static readonly Regex ArbitraryTrackingRx = new Regex(@"^tracking-\[(-?\d{1,2}(?:\.\d{1,3})?)em\]$", Options);
+    // shadow-[0_4px_12px_rgb(0_0_0/0.1)]: a CSS box-shadow with '_' for spaces, as in Tailwind.
+    private static readonly Regex ArbitraryShadowRx = new Regex(@"^shadow-\[([^\[\]]+)\]$", Options);
     private static readonly Regex BorderWidthRx = new Regex(@"^border(?:-(0|2|4|8))?$", Options);
 
     private static readonly Dictionary<string, float> FontSizes = new Dictionary<string, float>
@@ -98,10 +109,10 @@ internal static class TwParser
                 unknown.Add(token);
         }
 
-        // Önce en yüksek öncelikli durum biti, eşitlikte daha az koşullu varyant: "hover" < "dark:hover" < "active".
+        // Önce en yüksek öncelikli durum, eşitlikte daha az koşullu varyant: "hover" < "dark:hover" < "active".
         // motion-safe:/motion-reduce: dark: gibi ortam koşuludur, sıraya girmez: forced-colors: yine en son uygulanır.
         var ordered = variants.Values
-            .OrderBy(v => HighestBit(v.Conditions & ~TwState.Motion))
+            .OrderBy(v => HighestRank(v.Conditions & ~TwState.Motion))
             .ThenBy(v => BitCount(v.Conditions))
             .ToList();
 
@@ -182,6 +193,9 @@ internal static class TwParser
     }
 
     // Kontrol parçaları. Bir varyantta en fazla bir parça olabilir; parçayı tanımayan kontrol onu yok sayar.
+    /// <summary>The part prefixes (FW005 keeps its own copy; a test checks they match).</summary>
+    internal static IReadOnlyCollection<string> PartNames => Parts;
+
     private static readonly HashSet<string> Parts = new HashSet<string>(StringComparer.Ordinal)
     {
         "header", "cell", "alt", "selected", "row", "row-header", // DataGridView
@@ -209,6 +223,11 @@ internal static class TwParser
                 case "rtl": conditions |= TwState.Rtl; break;
                 case "ltr": conditions |= TwState.Ltr; break;
                 case "checked": conditions |= TwState.Checked; break;
+                case "first": conditions |= TwState.First; break;
+                case "last": conditions |= TwState.Last; break;
+                case "odd": conditions |= TwState.Odd; break;
+                case "even": conditions |= TwState.Even; break;
+                case "open": conditions |= TwState.Open; break;
                 case "focus": conditions |= TwState.Focus; break;
                 case "focus-visible": conditions |= TwState.FocusVisible; break;
                 case "hover": conditions |= TwState.Hover; break;
@@ -262,17 +281,22 @@ internal static class TwParser
         }
 
         if ((match = ShadowRx.Match(utility)).Success)
+            return TryApplyShadow(match.Groups[1].Value, style, theme);
+
+        if ((match = ArbitraryShadowRx.Match(utility)).Success)
+            return TryApplyArbitraryShadow(match.Groups[1].Value, style);
+
+        if ((match = OpacityRx.Match(utility)).Success)
         {
-            style.Shadow = match.Groups[1].Value switch
-            {
-                "sm" => TwShadowSize.Sm,
-                "md" => TwShadowSize.Md,
-                "lg" => TwShadowSize.Lg,
-                "xl" => TwShadowSize.Xl,
-                "2xl" => TwShadowSize.Xl2,
-                "none" => TwShadowSize.None,
-                _ => TwShadowSize.Base,
-            };
+            var percent = int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
+            if (percent > 100) return false;
+            style.Opacity = percent / 100f;
+            return true;
+        }
+
+        if ((match = ArbitraryTrackingRx.Match(utility)).Success)
+        {
+            style.LetterSpacing = float.Parse(match.Groups[1].Value, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture);
             return true;
         }
 
@@ -315,6 +339,12 @@ internal static class TwParser
             return true;
         }
 
+        if (utility.StartsWith("text-", StringComparison.Ordinal) && theme.TryGetFontSize(utility.Substring(5), out var tokenSize))
+        {
+            style.FontSizePx = tokenSize;
+            return true;
+        }
+
         if ((match = FontSizeRx.Match(utility)).Success)
         {
             var size = match.Groups[1].Value;
@@ -330,7 +360,7 @@ internal static class TwParser
 
         if ((match = SpacingRx.Match(utility)).Success)
         {
-            var pixels = ToPixels(match.Groups[3].Value, theme);
+            if (ToPixels(match.Groups[3].Value, theme) is not int pixels) return false;
             var sides = match.Groups[1].Value == "p" ? style.Padding : style.Margin;
             SetSides(sides, match.Groups[2].Value, pixels);
             return true;
@@ -338,6 +368,8 @@ internal static class TwParser
 
         if ((match = SizeRx.Match(utility)).Success)
         {
+            // w-auto stays unknown as before; TryParseLength reads "auto" only for basis-auto.
+            if (match.Groups[2].Value == "auto") return false;
             if (!TryParseLength(match.Groups[2].Value, theme, out var length)) return false;
             if (match.Groups[1].Value == "w") style.Width = length;
             else style.Height = length;
@@ -347,7 +379,7 @@ internal static class TwParser
         if ((match = MinMaxRx.Match(utility)).Success)
         {
             var value = match.Groups[3].Value;
-            int pixels = NamedSizes.TryGetValue(value, out var named) ? named : ToPixels(value, theme);
+            if ((NamedSizes.TryGetValue(value, out var named) ? named : ToPixels(value, theme)) is not int pixels) return false;
             bool min = match.Groups[1].Value == "min";
             if (match.Groups[2].Value == "w")
             {
@@ -364,7 +396,7 @@ internal static class TwParser
 
         if ((match = GapRx.Match(utility)).Success)
         {
-            var pixels = ToPixels(match.Groups[2].Value, theme);
+            if (ToPixels(match.Groups[2].Value, theme) is not int pixels) return false;
             var axis = match.Groups[1].Value;
             if (axis != "y") style.GapX = pixels;
             if (axis != "x") style.GapY = pixels;
@@ -420,10 +452,19 @@ internal static class TwParser
             return true;
         }
 
+        if ((match = CornerRadiusRx.Match(utility)).Success)
+        {
+            if (ResolveRadius(match.Groups[2].Value, theme) is not int corner) return false;
+            SetCorners(style, match.Groups[1].Value, corner);
+            return true;
+        }
+
         if ((match = RadiusRx.Match(utility)).Success)
         {
-            var key = match.Groups[1].Value;
-            style.Radius = key.StartsWith("[", StringComparison.Ordinal) ? ParseBracketPixels(key) : Radii[key];
+            if (ResolveRadius(match.Groups[1].Value, theme) is not int radius) return false;
+            style.Radius = radius;
+            // rounded-lg after rounded-t-none sets every corner again, as border-radius does in CSS.
+            style.RadiusTopLeft = style.RadiusTopRight = style.RadiusBottomRight = style.RadiusBottomLeft = null;
             return true;
         }
 
@@ -457,6 +498,19 @@ internal static class TwParser
             case "not-italic": style.Italic = false; return true;
             case "underline": style.Underline = true; return true;
             case "no-underline": style.Underline = false; return true;
+            case "uppercase": style.TextTransform = TwTextTransform.Uppercase; return true;
+            case "lowercase": style.TextTransform = TwTextTransform.Lowercase; return true;
+            case "capitalize": style.TextTransform = TwTextTransform.Capitalize; return true;
+            case "normal-case": style.TextTransform = TwTextTransform.None; return true;
+            case "tracking-tighter": style.LetterSpacing = -0.05f; return true;
+            case "tracking-tight": style.LetterSpacing = -0.025f; return true;
+            case "tracking-normal": style.LetterSpacing = 0f; return true;
+            case "tracking-wide": style.LetterSpacing = 0.025f; return true;
+            case "tracking-wider": style.LetterSpacing = 0.05f; return true;
+            case "tracking-widest": style.LetterSpacing = 0.1f; return true;
+            case "border-solid": style.BorderStyle = TwBorderStyle.Solid; return true;
+            case "border-dashed": style.BorderStyle = TwBorderStyle.Dashed; return true;
+            case "border-dotted": style.BorderStyle = TwBorderStyle.Dotted; return true;
             case "text-left": style.TextAlign = TwTextAlign.Left; return true;
             case "text-center": style.TextAlign = TwTextAlign.Center; return true;
             case "text-right": style.TextAlign = TwTextAlign.Right; return true;
@@ -581,7 +635,8 @@ internal static class TwParser
             return true;
         }
 
-        length = TwLength.Pixels(ToPixels(value, theme));
+        if (ToPixels(value, theme) is not int pixels) return false;
+        length = TwLength.Pixels(pixels);
         return true;
     }
 
@@ -629,27 +684,97 @@ internal static class TwParser
         }
     }
 
-    private static int ToPixels(string value, TwTheme theme)
+    // A spacing value in pixels: a theme spacing token (which may replace a step of the scale), px, [12px] or a number of
+    // spacing units. Null for a name the theme does not define.
+    private static int? ToPixels(string value, TwTheme theme)
     {
+        if (theme.TryGetSpacing(value, out var token)) return token;
         if (value == "px") return 1;
         if (value.StartsWith("[", StringComparison.Ordinal)) return ParseBracketPixels(value);
+        if (!ScaleStepRx.IsMatch(value)) return null;
         var units = double.Parse(value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture);
         return (int)Math.Round(units * theme.SpacingUnit);
+    }
+
+    // rounded, rounded-lg, rounded-[10px], rounded-card: a theme token first (it may replace a built-in size), then the scale.
+    private static int? ResolveRadius(string key, TwTheme theme)
+    {
+        if (key.StartsWith("[", StringComparison.Ordinal)) return ParseBracketPixels(key);
+        if (theme.TryGetRadius(key.Length == 0 ? TwTheme.DefaultTokenName : key, out var token)) return token;
+        return Radii.TryGetValue(key, out var builtIn) ? builtIn : null;
+    }
+
+    // rounded-t-lg: t/r/b/l set two corners, tl/tr/br/bl one.
+    private static void SetCorners(TwStyle style, string corners, int radius)
+    {
+        bool Has(string a, string b) => corners == a || corners == b;
+        if (Has("t", "tl") || corners == "l") style.RadiusTopLeft = radius;
+        if (Has("t", "tr") || corners == "r") style.RadiusTopRight = radius;
+        if (Has("b", "br") || corners == "r") style.RadiusBottomRight = radius;
+        if (Has("b", "bl") || corners == "l") style.RadiusBottomLeft = radius;
+    }
+
+    private static bool TryApplyArbitraryShadow(string value, TwStyle style)
+    {
+        try
+        {
+            style.Shadow = TwShadowSize.Custom;
+            style.CustomShadow = TwCssValues.ParseShadow(value.Replace('_', ' '));
+            return true;
+        }
+        catch (FormatException)
+        {
+            style.Shadow = null;
+            style.CustomShadow = null;
+            return false;
+        }
+    }
+
+    // shadow, shadow-md, shadow-card: a theme token first (it may replace a built-in size), then the Tailwind presets.
+    private static bool TryApplyShadow(string key, TwStyle style, TwTheme theme)
+    {
+        if (theme.TryGetShadow(key.Length == 0 ? TwTheme.DefaultTokenName : key, out var layers))
+        {
+            style.Shadow = TwShadowSize.Custom;
+            style.CustomShadow = layers;
+            return true;
+        }
+
+        TwShadowSize? size = key switch
+        {
+            "" => TwShadowSize.Base,
+            "sm" => TwShadowSize.Sm,
+            "md" => TwShadowSize.Md,
+            "lg" => TwShadowSize.Lg,
+            "xl" => TwShadowSize.Xl,
+            "2xl" => TwShadowSize.Xl2,
+            "none" => TwShadowSize.None,
+            _ => null,
+        };
+        if (size is null) return false;
+        style.Shadow = size;
+        style.CustomShadow = null;
+        return true;
     }
 
     // "[12px]" -> 12
     private static int ParseBracketPixels(string value) =>
         int.Parse(value.Substring(1, value.Length - 4), NumberStyles.None, CultureInfo.InvariantCulture);
 
-    private static int HighestBit(TwState state)
+    // The order variants apply in, a later state winning. The older states keep their bit order; the structural ones come
+    // right after dark:, before checked:, as in Tailwind (so hover:, focus: and the rest override them).
+    private static readonly TwState[] Precedence =
     {
-        int value = (int)state, bit = 0;
-        while (value != 0)
-        {
-            value >>= 1;
-            bit++;
-        }
-        return bit;
+        TwState.Dark, TwState.First, TwState.Last, TwState.Odd, TwState.Even, TwState.Open, TwState.Checked, TwState.Focus,
+        TwState.FocusVisible, TwState.GroupHover, TwState.Hover, TwState.Active, TwState.Disabled, TwState.Invalid,
+        TwState.Sm, TwState.Md, TwState.Lg, TwState.Xl, TwState.Xxl, TwState.Ltr, TwState.Rtl, TwState.HighContrast,
+    };
+
+    private static int HighestRank(TwState state)
+    {
+        for (int i = Precedence.Length - 1; i >= 0; i--)
+            if ((state & Precedence[i]) != 0) return i + 1;
+        return 0;
     }
 
     private static int BitCount(TwState state)

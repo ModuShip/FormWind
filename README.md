@@ -193,7 +193,11 @@ Vitrinde görünümler arasında geçiş yapan bir form vardır: `FormWind.Showc
 | Dış boşluk | `m`, `mx`, `my`, `mt`, `mr`, `mb`, `ml` + `-{n}` | `mt-2` = 8 px | `Margin` (layout panellerinde) |
 | Boyut | `w-{n}`, `h-{n}` | `h-10` = 40 px | `Width`, `Height` |
 | Kenarlık | `border`, `border-{0,2,4,8}`, `border-{renk}-{ton}` | `border border-gray-300` | Çizim |
-| Köşe | `rounded`, `rounded-{none,sm,md,lg,xl,2xl,3xl,full}`, `rounded-[10px]` | `rounded-md` = 6 px | `Region` veya owner-draw |
+| Köşe | `rounded`, `rounded-{none,sm,md,lg,xl,2xl,3xl,full}`, `rounded-[10px]`; tek kenar ya da köşe: `rounded-{t,r,b,l,tl,tr,br,bl}-{…}` | `rounded-t-xl rounded-b-none` | `Region` veya owner-draw |
+| Kenarlık stili | `border-dashed`, `border-dotted`, `border-solid` | `border-2 border-dashed` | Çizilir (kendi çizen kontroller, süslenen etiket ve paneller) |
+| Saydamlık | `opacity-0` … `opacity-100` | `opacity-60` | Class renkleri ebeveynin zeminine doğru karıştırılır |
+| Gölge | `shadow`, `shadow-{sm,md,lg,xl,2xl,none}`, `shadow-[0_4px_12px_#0000001a]` | `shadow-md` | Ebeveynde çizilir |
+| Harf biçimi ve aralığı | `uppercase`, `lowercase`, `capitalize`, `normal-case`, `tracking-{tighter,tight,normal,wide,wider,widest}`, `tracking-[0.08em]` | `uppercase tracking-wide` | `TwButton`, `TwHeading` |
 | Hizalama | `text-left`, `text-center`, `text-right` | | `TextAlign` |
 | Diğer | `cursor-pointer`, `cursor-text`, `hidden`, `visible`, `truncate` | | `Cursor`, `Visible`, `AutoEllipsis` |
 
@@ -616,8 +620,10 @@ tw.SetClasses(pager, "text-gray-700 selected:bg-blue-600 selected:text-white ite
 
 ### Varyantların uygulanma sırası
 
-Sonraki, öncekini ezer: temel → `dark:` → `checked:` → `focus:` → `focus-visible:` → `group-hover:` → `hover:` → `dark:hover:` → `active:` → `disabled:` → `invalid:` → `sm:` → `md:` → `lg:` → `xl:` → `2xl:` → `forced-colors:` (Tailwind'deki gibi genişlik varyantları en sonda).
+Sonraki, öncekini ezer: temel → `dark:` → `first:` / `last:` / `odd:` / `even:` / `open:` → `checked:` → `focus:` → `focus-visible:` → `group-hover:` → `hover:` → `dark:hover:` → `active:` → `disabled:` → `invalid:` → `sm:` → `md:` → `lg:` → `xl:` → `2xl:` → `forced-colors:` (Tailwind'deki gibi genişlik varyantları en sonda).
 Kontrol devre dışıyken `focus`, `hover` ve `active` uygulanmaz.
+
+**Yapısal varyantlar:** `first:`, `last:`, `odd:` ve `even:` kontrolün ebeveyninin `Controls` listesindeki yerine göredir (flex, grid ve `FlowLayoutPanel` bu sırayla yerleştirir; CSS'teki gibi gizli kardeşler de sayılır): `odd:bg-gray-50 even:bg-white` zebra satırlar, `last:border-b-0` son satırın ayırıcısını kaldırır. Kardeş eklenince, çıkarılınca ya da sırası değişince (`SetChildIndex`, `BringToFront`) yeniden uygulanır. `open:` açılır listesi açıkken geçerlidir: `ComboBox`, `TwSelect`, `TwDatePicker`, `TwPeriodPicker` (`open:ring-2 open:ring-primary-500`). Bu varyantlar `hover:`, `focus:` ve diğer durumlardan önce uygulanır, onlar ezer.
 
 ## Tema dosyası (`tw.config.json`)
 
@@ -640,6 +646,24 @@ Kontrol devre dışıyken `focus`, `hover` ve `active` uygulanmaz.
 `fontFamily` virgülle ayrılmış bir yığın olabilir (`"Inter, Segoe UI"`): kurulu ya da kayıtlı ilk aile kullanılır. Uygulamayla dağıtılan fontlar `"fonts": ["Assets/fonts/Inter-Regular.ttf", "Assets/fonts/Inter-SemiBold.ttf"]` ile kurulum gerektirmeden kaydedilir (yol tema dosyasına göredir, bulunamayan dosya atlanır); kodda `TwFonts.Register(path)`. Fontlar hem GDI+ (`PrivateFontCollection`) hem GDI (`AddFontResourceEx`, süreç içi) tarafına kaydedildiğinden `TextRenderer` ile çizilen standart kontrollerde de çalışır. Font dosyalarının lisansını (örn. SIL OFL) uygulamayla birlikte dağıtın.
 
 **Tailwind v4 paleti.** `"palette": "v4"` (kodda `new TwTheme(TwPaletteVersion.V4)` ya da `theme.UsePalette(...)`) aynı 22 rengin v4 tonlarını kullanır. v4 renkleri OKLCH olarak tanımlıdır (`TwPaletteV4`); sRGB'ye sığmayanlar tarayıcıların yaptığı gibi CSS Color 4 gamut eşlemesiyle yaklaştırılır, böylece `blue-500` Tailwind sitesindeki gibi `#2b7fff` olur. Tema dosyasındaki renkler `oklch(62.3% 0.214 259.8)` biçiminde de yazılabilir; kodda `TwOklch.TryParse`. Varsayılan bileşenler iki paletle de kontrast denetiminden geçer.
+
+**Tasarım token'ları.** Bir tasarım sisteminin köşe, yazı boyutu, boşluk ve gölge değerleri adlarıyla tanımlanır; class'lar bu adlara başvurur ve değer tek yerden değişir. Anahtarlar Tailwind'in tema anahtarlarıyla aynıdır, böylece Tailwind config'inden kopyalanabilir:
+
+```jsonc
+{
+  "borderRadius": { "DEFAULT": "6px", "card": 10, "md": "0.5rem" },        // rounded, rounded-card; md yerleşik değeri ezer
+  "fontSize": { "body": "14px", "title": ["20px", "28px"] },              // text-body; dizide satır yüksekliği henüz kullanılmaz
+  "spacing": { "gutter": "20px", "4": 18 },                               // p-gutter, gap-gutter, w-gutter …; "4" p-4'ü ezer
+  "boxShadow": { "card": "0 1px 2px rgb(0 0 0 / 0.06), 0 4px 12px -2px #0000001a" }  // shadow-card
+}
+```
+
+- Değerler sayı (piksel), `"12px"` ya da `"0.75rem"` (16 px) olabilir. Adlar küçük harf ve rakamlardan oluşur, `-` ya da `.` ile birleşir (`card-lg`, `1.5`); `DEFAULT` yalın class'ın (`rounded`, `shadow`) değeridir. Yerleşik bir adı (`md`, `lg`) tanımlamak o değeri ezer.
+- Boşluk token'ları `p-*`, `m-*`, `gap-*`, `w-*`/`h-*`, `min-*`/`max-*` ve `basis-*` class'larının hepsinde geçer.
+- Gölge değeri CSS `box-shadow` biçimindedir: virgülle ayrılan katmanlar, her biri `x y [blur [spread]] [renk]`. Renkler `#RRGGBB[AA]` (saydamlık sonda, CSS'teki gibi), `rgb()`/`rgba()` ya da `oklch()` olabilir; rengi olmayan katman `rgb(0 0 0 / 0.1)` alır. `inset` desteklenmez. `shadow-red-500/30` token'ın tüm katmanlarını yeniden boyar.
+- Aynı adlı bir tema rengi yazı boyutu token'ından önce gelir: `body` diye bir renk varsa `text-body` yazı rengidir.
+- Tanımsız bir ad (`rounded-kart`) diğer bilinmeyen class'lar gibi bildirilir ve öneri alır (`rounded-card`).
+- Kodda: `theme.SetRadius("card", 10)`, `SetFontSize("body", 14)`, `SetSpacing("gutter", 20)`, `SetShadow("card", "0 4px 12px rgb(0 0 0 / 0.08)")`; okumak için `TryGetRadius`, `TryGetFontSize`, `TryGetSpacing`.
 
 Dosya varsayılan palet ve bileşenlerin (ya da `preset` ile seçilen görünümün) üzerine eklenir. Bileşenlerin listesi için bkz. [Hazır görünümler](#hazır-görünümler-ve-autostyle) ve `TwTheme.DefaultComponents`; `autoStyle` anahtarı AutoStyle eşlemesini değiştirir. Designer önizlemesi ve listeleri de projenin tema dosyasını kullanır (bkz. [Designer](#designer)). `version` dosya biçiminin sürümüdür (bkz. [API kararlılığı](#api-kararlılığı)).
 
@@ -697,7 +721,10 @@ Bileşenlerin renk, yazı ve boşlukları class'lardan gelir: `card`, `btn-prima
 | `TwDataList`, `TwStepper`, `TwSlider`, `TwSelect`, `TwTabStrip`, `TwCalendar`, onay kutuları, grafikler | Hayır. Kendileri çizerler; class'lar yalnızca renk ve fontu verir. Örneğin standart bir `Label`'a `chip` vermek hap biçimini, simgeyi ya da ✕'i çizmez. |
 | `TwChip` | Kısmen: kendisi çizer ama simge, nokta, ✕ ve aralıkları parça class'larıyla (`icon:`, `dot:`, `remove:`, `gap-*`) değişir. `TwPanel` + `TwIcon` + `TwHeading` ile aynı boyutta kurulur (simge boyu iki yanda da class'tan: `icon:w-3` ve `text-xs`); metin için `Label` kullanılırsa GDI iç payı yüzünden 96 DPI'da 7 px geniş, 6 px uzun çıkar; odak, ✕'in klavye ve ekran okuyucu davranışı yalnızca `TwChip`'tedir. |
 
-- **Yuvarlak köşeler:** `rounded-*`'ı pürüzsüz yalnızca `TwButton`, `TwPanel`, `TwTextBox` ve `TwPictureBox` çizer; standart kontrollerde köşe `Region` ile kırpılır (antialias yok).
+- **Yuvarlak köşeler:** `rounded-*`'ı pürüzsüz yalnızca `TwButton`, `TwPanel`, `TwTextBox` ve `TwPictureBox` çizer; standart kontrollerde köşe `Region` ile kırpılır (antialias yok). Köşe başına değerleri (`rounded-t-xl`) `TwButton`, `TwPanel` ve köşesi süslenen native kontroller uygular; diğer kendi çizen kontroller en büyük köşeyi her köşede kullanır. Gölge de en büyük köşeyi izler. Sonra gelen `rounded-*` dört köşeyi birden ayarlar.
+- **Kesikli kenarlık:** `border-dashed` ve `border-dotted` kenarlığı kendisi çizen kontrollerde (`TwPanel`, `TwButton`, süslenen etiketler) uygulanır; native `TextBox` çerçevesi düz kalır.
+- **Saydamlık:** WinForms'ta alt pencerenin kendi saydamlığı yoktur ve çoğu native kontrol saydam `BackColor`'ı reddeder. `opacity-*` bu yüzden class'ların verdiği renkleri (zemin, yazı, kenarlık, vurgu, gradyan) ebeveynin zeminine doğru karıştırır ve gölgeyi soldurur; class'ın vermediği renkler, resimler, alt kontroller ve Windows'un çizdiği parçalar (kaydırma çubuğu) solmaz. `bg-transparent` saydam kalır.
+- **Harf biçimi ve aralığı:** `uppercase`/`lowercase`/`capitalize` metni değiştirmez, yalnızca çizimi değiştirir; büyük harf geçerli kültüre göredir (Türkçede `i` → `İ`). `tracking-*` em cinsindendir ve tek satırlı metinde uygulanır; çok satırlı, sağdan sola ve `&` kısayollu metin aralıksız çizilir. İkisi de `TwButton`'da ve `TwHeading`'in başlığında çizilir; `AutoSize` genişliği çizilen metne göre ayarlanır. Native `Label` ve `Button` metni Windows çizdiği için bunlar uygulanmaz.
 - **Parça önekleri:** `label:`, `hint:`, `header:`, `row:`, `item:` gibi önekleri yalnızca o parçayı tanıyan kontrol uygular. Etiketlerden oluşan bir panele `setting` verilirse bu önekler yok sayılır; class'ları her `Label`'a ayrı verin.
 - **Hazır bileşenin parçaları:** bileşeni kullanıp tek bir parçasını değiştirmek için açık parçalara doğrudan class verin: `TwSettingRow.CaptionLabel`/`DescriptionLabel`/`UnitLabel`, `TwField.CaptionLabel`/`MessageLabel`, `TwDialog.TitleLabel`/`MessageLabel`, `TwToast.TitleLabel`/`MessageLabel`/`SubtitleLabel`, `TwTabControl.Strip`.
 
@@ -1167,6 +1194,10 @@ Yalnızca class metni sabit olan çağrılar ve class'ların gerçekten yönetti
 
 `TailwindProvider.SetClasses`, `SetColumnClasses`, `SetRowClasses`'a (kuraldaki metinler) verilen ve `Classes` özelliklerine atanan sabit class metinlerindeki bozuk keyfi değerleri uyarır: eksik ya da yanlış birim (`duration-[120]` → `duration-[120ms]`, `w-[120]` → `w-[120px]`), dengesiz köşeli parantez, hex olmayan renk (`bg-[ff0000]` → `bg-[#ff0000]`) ve keyfi değer almayan class'ta köşeli parantez (`grid-cols-[1fr_2fr]`). Böyle bir class çalışma anında yok sayılır ve `UnknownClasses` ile bildirilir. Class adları denetlenmez: tema dosyası çözümleyicinin göremeyeceği renk ve bileşen ekleyebilir; yanlış yazılmış ad (`bg-blu-600`) çalışma anında öneriyle bildirilir. Kapatmak için `.editorconfig`'te `dotnet_diagnostic.FW004.severity = none`.
 
+### FW005 çözümleyicisi
+
+`SetClasses`'a verilen sabit metinde, kontrolün çizmediği bir parça önekini uyarır: `Label`'a `menu:bg-white` çalışma anında sessizce yok sayılır. Mesaj kontrolün parçalarını listeler (`TwSelect`: `arrow:`, `item:`, `menu:`, `top:`). Yalnızca statik tipi doğrudan bir WinForms ya da FormWind kontrolü olan argümanlar denetlenir; uygulamanın alt sınıfları, başka kütüphanelerin kontrolleri ve `Control`/`UserControl` gibi taban tipler atlanır. Kapatmak için `dotnet_diagnostic.FW005.severity = none`.
+
 ## Animasyonlar ve responsive varyantlar
 
 - Sekme göstergesi (alt çizgi, hap, bölme) yeni sekmeye kayar; liste satırlarının hover zemini yumuşakça belirir; iskelet satırlar (liste ve grid) hafifçe nabız atar; `TwSwitch` düğmesi kayar, `TwToast` solarak belirip kaybolur, `TwDialog` ve `TwPopover` açılırken solarak belirir, belirsiz `TwProgress` şeridi ray boyunca kayar. Switch düğmesi, sekme göstergesi ve liste hover'ı kontrolün `duration-*`, `delay-*` ve `ease-*` class'larına uyar; `transition-none` onları anında yapar.
@@ -1507,6 +1538,7 @@ dotnet run --project tools/FormWind.Convert -- src/MyApp --write
   - `SetWindowTheme` çağrıları ve onu saran yöntemlerin çağrıldığı yerler; RTF yükleme (`Rtf`, `SelectedRtf`, `LoadFile`).
 
   KeePass 2.61.1'in özgün kaynağında 82 yer buldu; elle entegrasyonda ekran görüntülerinden bulunan grup ağacı rengi, giriş listesi öğe renkleri, RTF ile yüklenen giriş ayrıntıları, şifre tekrar kutusunun hata rengi ve "Tools" butonu bunların arasında. Tipler alan ve yerel değişken bildirimlerinden çözülür; bildirimi bulunamayan alıcılar "kodda atanan renkler"e düşer. Yalnızca C# taranır.
+- **Tasarım token'larını aktarma (`--tokens`):** `formwind-convert --tokens tokens.json --config tw.config.json` W3C tasarım token dosyasını (Figma Variables dışa aktarıcıları, Tokens Studio) tema dosyasının `colors`, `borderRadius`, `fontSize`, `spacing` ve `boxShadow` bölümlerine çevirir (bkz. [Tema dosyası](#tema-dosyası-twconfigjson)). Varsayılan kuru çalıştırmadır, birleşmiş dosyayı yazar; `--write` dosyayı günceller (dosyadaki yorumlar korunmaz, geri dönüş git ile). Gruplar iç içe olabilir; `$type` üst gruptan devralınır, `{grup.token}` takma adları çözülür. Boyutlar yollarındaki bir kelimeye göre dağıtılır (`radius`, `font-size`, `spacing` …); bölümü olmayan token'lar (süre, yazı kalınlığı, `inset` gölge …) nedeniyle listelenir. Saydam renkler `rgb(r g b / a)` olarak yazılır. Sonuç dosyaya yazılmadan önce tema olarak yüklenir; FormWind'in okuyamayacağı bir dosya kaydedilmez.
 
 Vitrin formunun ekran görüntüsü (`--controls` kontroller formunu açar):
 

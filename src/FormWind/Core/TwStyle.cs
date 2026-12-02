@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using System.Drawing;
 using System.Windows.Forms;
+using Math = System.Math;
 
 namespace FormWind;
 
@@ -9,6 +10,23 @@ public enum TwTextAlign
     Left,
     Center,
     Right,
+}
+
+/// <summary><c>border-solid</c>, <c>border-dashed</c>, <c>border-dotted</c>.</summary>
+public enum TwBorderStyle
+{
+    Solid,
+    Dashed,
+    Dotted,
+}
+
+/// <summary><c>uppercase</c>, <c>lowercase</c>, <c>capitalize</c>, <c>normal-case</c> (<see cref="None"/>).</summary>
+public enum TwTextTransform
+{
+    None,
+    Uppercase,
+    Lowercase,
+    Capitalize,
 }
 
 /// <summary>
@@ -27,6 +45,10 @@ public sealed class TwStyle
     public TwSides BorderSides { get; } = new TwSides();
 
     public TwShadowSize? Shadow { get; set; }
+
+    // The layers when Shadow is Custom. Set together with Shadow, so a later shadow class replaces both.
+    internal TwShadowLayer[]? CustomShadow { get; set; }
+
     public Color? ShadowColor { get; set; }
     public int? RingWidth { get; set; }
     public Color? RingColor { get; set; }
@@ -71,6 +93,28 @@ public sealed class TwStyle
     /// <summary><c>animate-spin</c>, <c>animate-pulse</c>, <c>animate-none</c>; drawn by controls that support it (e.g. <see cref="TwIcon"/>).</summary>
     public TwAnimation? Animation { get; set; }
     public int? Radius { get; set; }
+
+    /// <summary>A corner's own radius (<c>rounded-tl-lg</c>, <c>rounded-t-xl</c>); a corner without one uses <see cref="Radius"/>.</summary>
+    public int? RadiusTopLeft { get; set; }
+    public int? RadiusTopRight { get; set; }
+    public int? RadiusBottomRight { get; set; }
+    public int? RadiusBottomLeft { get; set; }
+
+    /// <summary><c>border-dashed</c>, <c>border-dotted</c>, <c>border-solid</c>; drawn by controls that draw their own border.</summary>
+    public TwBorderStyle? BorderStyle { get; set; }
+
+    /// <summary>
+    /// <c>opacity-50</c> = 0.5: the colors are mixed toward the parent's background, so native controls fade too. Images are
+    /// not faded.
+    /// </summary>
+    public float? Opacity { get; set; }
+
+    /// <summary><c>tracking-wide</c> = 0.025: letter spacing in em; drawn by <see cref="TwButton"/> and <see cref="TwHeading"/>.</summary>
+    public float? LetterSpacing { get; set; }
+
+    /// <summary><c>uppercase</c>, <c>lowercase</c>, <c>capitalize</c>; drawn by <see cref="TwButton"/> and <see cref="TwHeading"/>.</summary>
+    public TwTextTransform? TextTransform { get; set; }
+
     public float? FontSizePx { get; set; }
     public string? FontFamily { get; set; }
     /// <summary>CSS font weight: 100 (thin) … 400 (normal) … 700 (bold) … 900 (black).</summary>
@@ -142,7 +186,12 @@ public sealed class TwStyle
         FontSizePx.HasValue || FontFamily != null || FontWeight.HasValue || Italic.HasValue || Underline.HasValue;
 
     public bool HasChrome =>
-        (BorderWidth ?? 0) > 0 || (Radius ?? 0) > 0 || HasSideBorder;
+        (BorderWidth ?? 0) > 0 || (Radius ?? 0) > 0 || HasSideBorder || MaxCornerRadius > 0;
+
+    // The largest corner radius, per-corner values included: a shadow under rounded-t-xl follows the rounded corners.
+    internal int MaxCornerRadius =>
+        Math.Max(Math.Max(RadiusTopLeft ?? Radius ?? 0, RadiusTopRight ?? Radius ?? 0),
+            Math.Max(RadiusBottomRight ?? Radius ?? 0, RadiusBottomLeft ?? Radius ?? 0));
 
     public bool HasSideBorder =>
         (BorderSides.Left ?? 0) > 0 || (BorderSides.Top ?? 0) > 0
@@ -193,6 +242,7 @@ public sealed class TwStyle
         if (BorderColor.HasValue || BorderWidth.HasValue || HasSideBorder) BorderColor = SystemColors.WindowText;
         if (DivideColor.HasValue || DivideX == true || DivideY == true) DivideColor = SystemColors.WindowText;
         Shadow = null;
+        CustomShadow = null;
         ShadowColor = null;
         RingColor = SystemColors.Highlight;
         RingOffsetColor = SystemColors.Window;
@@ -214,7 +264,11 @@ public sealed class TwStyle
         BorderColor = other.BorderColor ?? BorderColor;
         BorderWidth = other.BorderWidth ?? BorderWidth;
         BorderSides.MergeFrom(other.BorderSides);
-        Shadow = other.Shadow ?? Shadow;
+        if (other.Shadow.HasValue)
+        {
+            Shadow = other.Shadow;
+            CustomShadow = other.CustomShadow;
+        }
         ShadowColor = other.ShadowColor ?? ShadowColor;
         RingWidth = other.RingWidth ?? RingWidth;
         RingColor = other.RingColor ?? RingColor;
@@ -235,6 +289,16 @@ public sealed class TwStyle
         Easing = other.Easing ?? Easing;
         Animation = other.Animation ?? Animation;
         Radius = other.Radius ?? Radius;
+        // A later rounded-lg resets every corner, as in CSS where border-radius sets all four.
+        if (other.Radius.HasValue) RadiusTopLeft = RadiusTopRight = RadiusBottomRight = RadiusBottomLeft = null;
+        RadiusTopLeft = other.RadiusTopLeft ?? RadiusTopLeft;
+        RadiusTopRight = other.RadiusTopRight ?? RadiusTopRight;
+        RadiusBottomRight = other.RadiusBottomRight ?? RadiusBottomRight;
+        RadiusBottomLeft = other.RadiusBottomLeft ?? RadiusBottomLeft;
+        BorderStyle = other.BorderStyle ?? BorderStyle;
+        Opacity = other.Opacity ?? Opacity;
+        LetterSpacing = other.LetterSpacing ?? LetterSpacing;
+        TextTransform = other.TextTransform ?? TextTransform;
         FontSizePx = other.FontSizePx ?? FontSizePx;
         FontFamily = other.FontFamily ?? FontFamily;
         FontWeight = other.FontWeight ?? FontWeight;

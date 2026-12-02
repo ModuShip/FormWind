@@ -250,7 +250,7 @@ public partial class TwPanel : Panel, ITwChrome, ITwLayoutHost, ITwAnimated
         if (SeesThrough)
         {
             // Köşelerin dışı üst kontrolün zemini kalır; içi arkadaki çizim (bulanık), üstüne yarı saydam zemin.
-            using var path = TwPainter.CreateRoundedRect(ClientRectangle, TwPainter.EffectiveRadius(_chrome.Radius, ClientSize));
+            using var path = TwPainter.CreateRoundedRect(ClientRectangle, _chrome, ClientSize);
             var state = e.Graphics.Save();
             e.Graphics.SetClip(path, System.Drawing.Drawing2D.CombineMode.Intersect);
             e.Graphics.DrawImageUnscaled(Backdrop(), 0, 0);
@@ -260,11 +260,11 @@ public partial class TwPanel : Panel, ITwChrome, ITwLayoutHost, ITwAnimated
         if (_animation == TwAnimation.Pulse)
         {
             float opacity = TwAnimations.PulseOpacity(this);
-            TwPainter.FillSurface(e.Graphics, ClientRectangle, _chrome.Radius, TwAnimations.Fade(BackColor, opacity), _chrome.Gradient);
+            TwPainter.FillSurface(e.Graphics, ClientRectangle, _chrome, TwAnimations.Fade(BackColor, opacity));
             TwPainter.StrokeChrome(e.Graphics, ClientRectangle, _chrome.WithBorderColor(TwAnimations.Fade(_chrome.BorderColor, opacity)));
             return;
         }
-        TwPainter.FillSurface(e.Graphics, ClientRectangle, _chrome.Radius, BackColor, _chrome.Gradient);
+        TwPainter.FillSurface(e.Graphics, ClientRectangle, _chrome, BackColor);
         TwPainter.StrokeChrome(e.Graphics, ClientRectangle, _chrome);
     }
 

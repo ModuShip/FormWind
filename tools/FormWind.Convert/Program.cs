@@ -26,8 +26,12 @@ public static class Program
             Console.WriteLine("Varsayılan kuru çalıştırmadır; --write dosyaları günceller.");
             Console.WriteLine("--audit: geçiş öncesi tarama; Designer dışı kodda elle bakılacak yerleri (kodda atanan renkler, liste öğesi");
             Console.WriteLine("renkleri, kendi çizen kontroller, görselli sabit butonlar, SetWindowTheme, RTF) listeler, dosyalara dokunmaz.");
+            Console.WriteLine("--tokens tokens.json [--config tw.config.json] [--write]: W3C tasarım token'larını (Figma Variables, Tokens Studio)");
+            Console.WriteLine("tema dosyasının colors, borderRadius, fontSize, spacing ve boxShadow bölümlerine aktarır.");
             return args.Length == 0 ? 1 : 0;
         }
+
+        if (Option(args, "--tokens") is string tokenFile) return ImportTokens(tokenFile, Option(args, "--config"), args.Contains("--write"));
 
         string target = args[0];
         if (args.Contains("--audit")) return Audit(target, Option(args, "--report"));
@@ -140,6 +144,66 @@ public static class Program
             Console.WriteLine(markdown);
         }
         return 0;
+    }
+
+    // Dry run prints the merged theme; --write saves it to the theme file (default tw.config.json). The result is loaded as a
+    // theme before it is written, so a file FormWind would reject is never saved.
+    private static int ImportTokens(string tokenFile, string? config, bool write)
+    {
+        if (!File.Exists(tokenFile))
+        {
+            Console.Error.WriteLine($"Token dosyası bulunamadı: {tokenFile}");
+            return 2;
+        }
+
+        var configPath = config ?? "tw.config.json";
+        var existing = File.Exists(configPath) ? File.ReadAllText(configPath) : null;
+        string merged;
+        TokenImporter.Result result;
+        try
+        {
+            result = TokenImporter.Import(File.ReadAllText(tokenFile));
+            merged = TokenImporter.Merge(existing, result);
+            TwTheme.FromJson(merged);
+        }
+        catch (FormatException ex)
+        {
+            Console.Error.WriteLine($"Token'lar aktarılamadı: {ex.Message}");
+            return 2;
+        }
+
+        foreach (var (key, section) in result.Sections())
+            Console.WriteLine($"{key}: {section.Count}");
+        foreach (var skipped in result.Skipped)
+            Console.WriteLine($"  atlandı: {skipped}");
+
+        if (!write)
+        {
+            Console.WriteLine();
+            Console.WriteLine(merged);
+            Console.WriteLine($"\nKuru çalıştırma: {configPath} değişmedi; yazmak için --write.");
+            return 0;
+        }
+
+        if (existing != null && HasComments(existing))
+            Console.WriteLine($"Uyarı: {configPath} içindeki yorumlar yeni dosyada yer almaz (geri dönüş git ile).");
+        File.WriteAllText(configPath, merged + Environment.NewLine);
+        Console.WriteLine($"{result.Count} token {configPath} dosyasına yazıldı.");
+        return 0;
+    }
+
+    // The file parsed without comment support fails only when it has comments (it parsed with them above).
+    private static bool HasComments(string json)
+    {
+        try
+        {
+            using var document = System.Text.Json.JsonDocument.Parse(json, new System.Text.Json.JsonDocumentOptions { AllowTrailingCommas = true });
+            return false;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return true;
+        }
     }
 
     private static string? Option(IReadOnlyList<string> args, string name)

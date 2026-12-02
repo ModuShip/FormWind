@@ -31,7 +31,7 @@ internal sealed class TwDecorator
     public void Update(TwChrome chrome)
     {
         if (_chrome.Equals(chrome)) return;
-        bool radiusChanged = _chrome.Radius != chrome.Radius;
+        bool radiusChanged = !_chrome.Corners.Equals(chrome.Corners);
         _chrome = chrome;
         if (radiusChanged) UpdateRegion();
         _control.Invalidate();
@@ -52,8 +52,7 @@ internal sealed class TwDecorator
             return;
         }
 
-        var radius = TwPainter.EffectiveRadius(_chrome.Radius, _control.Size);
-        using (var path = TwPainter.CreateRoundedRect(new RectangleF(0, 0, _control.Width, _control.Height), radius))
+        using (var path = TwPainter.CreateRoundedRect(new RectangleF(0, 0, _control.Width, _control.Height), _chrome, _control.Size))
             _control.Region = new Region(path);
         old?.Dispose();
     }
@@ -91,7 +90,7 @@ internal sealed class TwDecorator
     {
         var bounds = label.ClientRectangle;
         TwPainter.PaintParentBackground(label, graphics);
-        TwPainter.FillSurface(graphics, bounds, _chrome.Radius, label.BackColor, _chrome.Gradient);
+        TwPainter.FillSurface(graphics, bounds, _chrome, label.BackColor);
         TwPainter.StrokeChrome(graphics, bounds, _chrome);
         if (string.IsNullOrEmpty(label.Text)) return;
         var text = new Rectangle(bounds.X + label.Padding.Left, bounds.Y + label.Padding.Top,

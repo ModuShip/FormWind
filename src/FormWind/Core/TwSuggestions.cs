@@ -13,7 +13,7 @@ internal static class TwSuggestions
     private static readonly string[] Variants =
     {
         "dark", "forced-colors", "rtl", "ltr", "checked", "focus", "focus-visible", "hover", "group-hover", "active", "disabled",
-        "invalid", "sm", "md", "lg", "xl", "2xl", "motion-safe", "motion-reduce",
+        "invalid", "sm", "md", "lg", "xl", "2xl", "motion-safe", "motion-reduce", "first", "last", "odd", "even", "open",
         "header", "cell", "alt", "selected", "row", "row-header", "match", "group", "footer", "item", "menu", "top", "caption",
         "placeholder", "label", "hint", "error", "icon", "dot", "remove", "arrow",
     };
@@ -32,6 +32,8 @@ internal static class TwSuggestions
         "animate-spin", "animate-pulse", "animate-none", "truncate", "backdrop-mica", "backdrop-acrylic", "backdrop-tabbed", "backdrop-none",
         "backdrop-blur", "backdrop-blur-none", "backdrop-blur-sm", "backdrop-blur-md", "backdrop-blur-lg", "backdrop-blur-xl", "backdrop-blur-2xl", "backdrop-blur-3xl",
         "whitespace-nowrap", "whitespace-normal", "frame-inside", "frame-outside", "divide-x", "divide-y", "divide-x-0", "divide-y-0",
+        "uppercase", "lowercase", "capitalize", "normal-case", "tracking-tighter", "tracking-tight", "tracking-normal",
+        "tracking-wide", "tracking-wider", "tracking-widest", "border-solid", "border-dashed", "border-dotted",
     };
 
     private static readonly string[] ColorTargets = { "bg", "text", "border", "ring", "from", "via", "to", "divide", "shadow", "fill", "accent", "ring-offset" };
@@ -103,6 +105,22 @@ internal static class TwSuggestions
     public static string Describe(IEnumerable<string> unknown, TwTheme theme) =>
         string.Join(", ", unknown.Select(token => For(token, theme) is string suggestion ? $"{token} (did you mean {suggestion}?)" : token));
 
+    // The classes the theme's design tokens add (rounded-card, text-body, shadow-card, p-gutter …). DEFAULT is the bare class
+    // and already in the vocabulary.
+    private static IEnumerable<string> ThemeTokens(TwTheme theme)
+    {
+        static IEnumerable<string> Named(IEnumerable<string> tokens) => tokens.Where(t => t != TwTheme.DefaultTokenName);
+
+        foreach (var token in Named(theme.RadiusTokens)) yield return "rounded-" + token;
+        foreach (var token in Named(theme.ShadowTokens)) yield return "shadow-" + token;
+        foreach (var token in Named(theme.FontSizeTokens)) yield return "text-" + token;
+        foreach (var token in Named(theme.SpacingTokens))
+        {
+            foreach (var prefix in new[] { "p", "px", "py", "m", "mx", "my", "gap", "w", "h" })
+                yield return prefix + "-" + token;
+        }
+    }
+
     /// <summary>Recognized classes without variants: keywords, the common values of each pattern, theme colors and components.</summary>
     internal static IEnumerable<string> Vocabulary(TwTheme theme)
     {
@@ -110,8 +128,14 @@ internal static class TwSuggestions
         foreach (var size in new[] { "xs", "sm", "base", "lg", "xl", "2xl", "3xl", "4xl" }) yield return "text-" + size;
         foreach (var weight in new[] { "", "-0", "-2", "-4", "-8" }) yield return "border" + weight;
         foreach (var side in Sides.Skip(1)) yield return "border-" + side;
-        foreach (var radius in new[] { "", "-none", "-sm", "-md", "-lg", "-xl", "-2xl", "-3xl", "-full" }) yield return "rounded" + radius;
+        foreach (var radius in new[] { "", "-none", "-sm", "-md", "-lg", "-xl", "-2xl", "-3xl", "-full" })
+        {
+            yield return "rounded" + radius;
+            foreach (var corner in new[] { "t", "r", "b", "l", "tl", "tr", "br", "bl" }) yield return "rounded-" + corner + radius;
+        }
         foreach (var shadow in new[] { "", "-sm", "-md", "-lg", "-xl", "-2xl", "-none" }) yield return "shadow" + shadow;
+        for (int opacity = 0; opacity <= 100; opacity += 5) yield return "opacity-" + opacity;
+        foreach (var token in ThemeTokens(theme)) yield return token;
         foreach (var ring in new[] { "", "-0", "-1", "-2", "-4", "-8" }) yield return "ring" + ring;
         foreach (var offset in new[] { "0", "1", "2", "4", "8" }) yield return "ring-offset-" + offset;
         foreach (var duration in new[] { "0", "75", "100", "150", "200", "300", "500", "700", "1000" })
