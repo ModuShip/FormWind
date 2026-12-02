@@ -15,18 +15,22 @@ public class StructuralVariantTests
     private sealed class FakeDropDown : Control, ITwOpenable
     {
         private bool _open;
+        private EventHandler? _openChanged;
 
-        public bool IsOpen
+        // Explicit: a public property on a control needs Designer serialization settings (WFO1000).
+        bool ITwOpenable.IsOpen => _open;
+
+        event EventHandler? ITwOpenable.OpenChanged
         {
-            get => _open;
-            set
-            {
-                _open = value;
-                OpenChanged?.Invoke(this, EventArgs.Empty);
-            }
+            add => _openChanged += value;
+            remove => _openChanged -= value;
         }
 
-        public event EventHandler? OpenChanged;
+        public void SetOpen(bool open)
+        {
+            _open = open;
+            _openChanged?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     [Theory]
@@ -101,10 +105,10 @@ public class StructuralVariantTests
         var dropDown = new FakeDropDown { Parent = form };
         provider.SetClasses(dropDown, "bg-white open:bg-gray-100");
 
-        dropDown.IsOpen = true;
+        dropDown.SetOpen(true);
         Assert.Equal(Gray.ToArgb(), dropDown.BackColor.ToArgb());
 
-        dropDown.IsOpen = false;
+        dropDown.SetOpen(false);
         Assert.Equal(White.ToArgb(), dropDown.BackColor.ToArgb());
     }
 
@@ -117,7 +121,7 @@ public class StructuralVariantTests
         provider.SetClasses(dropDown, "bg-white open:bg-gray-100");
         provider.SetClasses(dropDown, "bg-white");
 
-        dropDown.IsOpen = true;
+        dropDown.SetOpen(true);
 
         Assert.Equal(White.ToArgb(), dropDown.BackColor.ToArgb());
     }
