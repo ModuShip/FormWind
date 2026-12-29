@@ -872,6 +872,9 @@ public class TailwindProvider : Component, IExtenderProvider, ISupportInitialize
 
     internal void Remove(Control control) => _bindings.Remove(control);
 
+    /// <summary>Whether the provider styles anything: a container or a control or column with classes.</summary>
+    internal bool IsInUse => _containerControl != null || _bindings.Count > 0 || _columns.Count > 0;
+
     internal bool IsInHoveredGroup(Control control)
     {
         for (var parent = control.Parent; parent != null; parent = parent.Parent)

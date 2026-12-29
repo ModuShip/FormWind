@@ -114,6 +114,9 @@ public class TwHeatmap : Control, ITwChartControl, ITwChartItems
     private DateTime? _calendarStart;
     private Color _highlightTextColor = Color.Empty;
     private Color _selectionColor = Color.Empty;
+    private Func<int, int, bool>? _isDimmed;
+    private bool _showRowTotals;
+    private bool _showColumnTotals;
     private Size _cellSize = Size.Empty;
     private Point? _mouse;
     private TwChartColors _colors = new TwChartColors();
@@ -461,6 +464,84 @@ public class TwHeatmap : Control, ITwChartControl, ITwChartItems
     private void ResetHighlightTextColor() => HighlightTextColor = Color.Empty;
 
     /// <summary>
+    /// Which cells (row, column) are drawn faded toward the surface, to bring out the others: the days of the hovered label,
+    /// the cells of one cause. <c>null</c> (the default) fades none. The values, the scale, the tooltip and the totals stay as
+    /// they are. It is asked at every paint; call <see cref="Control.Invalidate()"/> when its answer changes.
+    /// <code>
+    /// heatmap.IsDimmed = (row, column) => activeCause != null &amp;&amp; causeOf[row, column] != activeCause;
+    /// </code>
+    /// </summary>
+    [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public Func<int, int, bool>? IsDimmed
+    {
+        get => _isDimmed;
+        set
+        {
+            _isDimmed = value;
+            Invalidate();
+        }
+    }
+
+    /// <summary>
+    /// Writes the sum of each row to the right of the grid, under a "Total" heading (<see cref="TwTexts.Total"/>), in
+    /// <see cref="ValueFormat"/>. Missing values are left out; a row without any value has no total.
+    /// </summary>
+    [Category("Appearance"), DefaultValue(false)]
+    public bool ShowRowTotals
+    {
+        get => _showRowTotals;
+        set
+        {
+            if (_showRowTotals == value) return;
+            _showRowTotals = value;
+            TotalsChanged();
+        }
+    }
+
+    /// <summary>
+    /// Writes the sum of each column under the grid, on a line named "Total"; with <see cref="ShowRowTotals"/> the corner
+    /// shows the sum of all cells. Totals that do not fit the column width are written for every second (third …) column.
+    /// </summary>
+    [Category("Appearance"), DefaultValue(false)]
+    public bool ShowColumnTotals
+    {
+        get => _showColumnTotals;
+        set
+        {
+            if (_showColumnTotals == value) return;
+            _showColumnTotals = value;
+            TotalsChanged();
+        }
+    }
+
+    private void TotalsChanged()
+    {
+        if (AutoSize) Parent?.PerformLayout(this, nameof(ShowRowTotals));
+        Invalidate();
+    }
+
+    /// <summary>Sum of a row's values without the missing ones; <see cref="double.NaN"/> when it has none.</summary>
+    public double GetRowTotal(int row) => Sum(Enumerable.Range(0, ColumnCount).Select(column => GetValue(row, column)));
+
+    /// <summary>Sum of a column's values without the missing ones; <see cref="double.NaN"/> when it has none.</summary>
+    public double GetColumnTotal(int column) => Sum(Enumerable.Range(0, RowCount).Select(row => GetValue(row, column)));
+
+    private double GrandTotal => Sum(_values.Cast<double>());
+
+    private static double Sum(IEnumerable<double> values)
+    {
+        double sum = double.NaN;
+        foreach (double value in values)
+        {
+            if (double.IsNaN(value) || double.IsInfinity(value)) continue;
+            sum = double.IsNaN(sum) ? value : sum + value;
+        }
+        return sum;
+    }
+
+    private string TotalText(double total) => double.IsNaN(total) ? "" : TwCharts.Format(total, _valueFormat);
+
+    /// <summary>
     /// Outline color of the selected cell (<see cref="SelectedIndex"/>); empty (the default) = the control's text color, which
     /// stays visible on every shade of the scale. Before 0.1.6 the outline used <c>accent-*</c>, which blends into an accent scale.
     /// </summary>
@@ -513,8 +594,8 @@ public class TwHeatmap : Control, ITwChartControl, ITwChartItems
     {
         if (_cellSize.IsEmpty) return base.GetPreferredSize(proposedSize);
         var layout = ComputeLayout();
-        int width = _cellSize.Width > 0 ? (int)Math.Ceiling(layout.Grid.Left + layout.CellWidth * ColumnCount) + Padding.Right : Width;
-        int height = _cellSize.Height > 0 ? (int)Math.Ceiling(layout.Grid.Top + layout.CellHeight * RowCount) + Padding.Bottom : Height;
+        int width = _cellSize.Width > 0 ? (int)Math.Ceiling(layout.Grid.Left + layout.CellWidth * ColumnCount) + layout.RowTotalSpace + Padding.Right : Width;
+        int height = _cellSize.Height > 0 ? (int)Math.Ceiling(layout.Grid.Top + layout.CellHeight * RowCount) + layout.ColumnTotalSpace + Padding.Bottom : Height;
         return new Size(width, height);
     }
 
@@ -753,21 +834,30 @@ public class TwHeatmap : Control, ITwChartControl, ITwChartItems
         string.Join(separator, new[] { RowLabel(row), ColumnLabel(column).Replace('\n', ' ') }.Where(x => x.Length > 0));
 
     // Değeri olmayan hücre EmptyCells'e göre: en düşük ton, düz gri, taralı gri ya da hiç.
-    private void PaintEmptyCell(Graphics g, Rectangle box, float radius, float s, Color surface)
+    private void PaintEmptyCell(Graphics g, Rectangle box, float radius, float s, Color surface, bool dimmed)
     {
-        var back = Enabled ? Empty : TwCharts.Blend(Empty, surface, 0.5f);
+        var back = Faded(Empty, surface, dimmed);
         switch (_emptyCells)
         {
             case TwHeatmapEmptyCell.Low:
-                TwPainter.FillRounded(g, box, radius, Enabled ? Low : TwCharts.Blend(Low, surface, 0.5f));
+                TwPainter.FillRounded(g, box, radius, Faded(Low, surface, dimmed));
                 break;
             case TwHeatmapEmptyCell.Solid:
                 TwPainter.FillRounded(g, box, radius, back);
                 break;
             case TwHeatmapEmptyCell.Hatched:
-                TwCharts.FillHatched(g, box, radius, back, Enabled ? HatchLine : TwCharts.Blend(HatchLine, surface, 0.5f), s);
+                TwCharts.FillHatched(g, box, radius, back, Faded(HatchLine, surface, dimmed), s);
                 break;
         }
+    }
+
+    // Soluk hücrenin yüzeye karışma payı: tonu seçilir kalır ama vurgulananların gerisine düşer.
+    private const float DimmedShare = 0.75f;
+
+    private Color Faded(Color color, Color surface, bool dimmed)
+    {
+        if (!Enabled) color = TwCharts.Blend(color, surface, 0.5f);
+        return dimmed ? TwCharts.Blend(color, surface, DimmedShare) : color;
     }
 
     /// <summary>The shade of a value; zero is the low color on a diverging scale.</summary>
@@ -797,6 +887,8 @@ public class TwHeatmap : Control, ITwChartControl, ITwChartItems
         public Rectangle Legend;
         public int RowLabelWidth;
         public int ColumnLabelStep = 1;
+        // Toplamların ızgaranın sağında ve altında kapladığı yer (aralık dahil); gösterilmiyorsa 0.
+        public int RowTotalSpace, ColumnTotalSpace, ColumnTotalStep = 1;
         public float CellWidth, CellHeight;
 
         public RectangleF Cell(int row, int column) => new RectangleF(Grid.Left + column * CellWidth, Grid.Top + row * CellHeight, CellWidth, CellHeight);
@@ -816,11 +908,25 @@ public class TwHeatmap : Control, ITwChartControl, ITwChartItems
         }
         // Sütun etiketleri "\n" ile birden çok satıra bölünebilir (uzun etmen adları).
         int labelLines = _columns.Where(x => x.Length > 0).Select(x => x.Split('\n').Length).DefaultIfEmpty(0).Max();
+        if (_showRowTotals) labelLines = Math.Max(1, labelLines);
         if (labelLines > 0) top += line * labelLines + (int)(6 * s);
         layout.RowLabelWidth = _rows.Select(x => TextRenderer.MeasureText(x, Font, Size.Empty, Flags).Width).DefaultIfEmpty(0).Max();
-        int left = content.Left + (layout.RowLabelWidth > 0 ? layout.RowLabelWidth + (int)(12 * s) : 0);
-        layout.Grid = Rectangle.FromLTRB(left, top, Math.Max(left + 1, content.Right), Math.Max(top + 1, content.Bottom));
         int rows = RowCount, columns = ColumnCount;
+        int widestColumnTotal = 0;
+        if (_showColumnTotals)
+        {
+            layout.RowLabelWidth = Math.Max(layout.RowLabelWidth, TextWidth(TwTexts.Current.Total));
+            layout.ColumnTotalSpace = line + (int)(8 * s);
+            widestColumnTotal = Enumerable.Range(0, columns).Select(c => TextWidth(TotalText(GetColumnTotal(c)))).DefaultIfEmpty(0).Max();
+        }
+        if (_showRowTotals)
+        {
+            var totals = Enumerable.Range(0, rows).Select(r => TotalText(GetRowTotal(r))).Append(TwTexts.Current.Total);
+            if (_showColumnTotals) totals = totals.Append(TotalText(GrandTotal));
+            layout.RowTotalSpace = totals.Max(TextWidth) + (int)(12 * s);
+        }
+        int left = content.Left + (layout.RowLabelWidth > 0 ? layout.RowLabelWidth + (int)(12 * s) : 0);
+        layout.Grid = Rectangle.FromLTRB(left, top, Math.Max(left + 1, content.Right - layout.RowTotalSpace), Math.Max(top + 1, content.Bottom - layout.ColumnTotalSpace));
         layout.CellWidth = _cellSize.Width > 0 ? _cellSize.Width * s : columns == 0 ? layout.Grid.Width : layout.Grid.Width / (float)columns;
         layout.CellHeight = _cellSize.Height > 0 ? _cellSize.Height * s : rows == 0 ? layout.Grid.Height : layout.Grid.Height / (float)rows;
         if (_cellSize.Width > 0) layout.Grid.Width = Math.Max(1, (int)Math.Ceiling(layout.CellWidth * columns));
@@ -829,30 +935,66 @@ public class TwHeatmap : Control, ITwChartControl, ITwChartItems
         int widest = _columns.SelectMany(x => x.Split('\n')).Select(x => TextRenderer.MeasureText(x, Font, Size.Empty, Flags).Width).DefaultIfEmpty(0).Max();
         // Takvimde ay adları seyrek (en az dört hafta arayla): atlanmaz.
         layout.ColumnLabelStep = _calendarStart != null ? 1 : Math.Max(1, (int)Math.Ceiling((widest + 6 * s) / Math.Max(1f, layout.CellWidth)));
+        layout.ColumnTotalStep = Math.Max(1, (int)Math.Ceiling((widestColumnTotal + 4 * s) / Math.Max(1f, layout.CellWidth)));
         return layout;
     }
+
+    private int TextWidth(string text) => TextRenderer.MeasureText(text, Font, Size.Empty, Flags).Width;
 
     // ---- Çizim ----
 
     private const TextFormatFlags ValueFlags = Flags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter;
 
     // Boyamada toplanan hücre değerleri; her boyamada yeniden ayrılmasın diye alan.
-    private readonly List<(double Value, Rectangle Box, Color Color)> _paintedValues = new List<(double, Rectangle, Color)>();
+    private readonly List<(double Value, Rectangle Box, Color TextColor)> _paintedValues = new List<(double, Rectangle, Color)>();
+
+    // Satır toplamları ızgaranın sağında (sağa dayalı), sütun toplamları altında; başlıkları soluk, sayıları metin renginde.
+    private void PaintTotals(Graphics g, HeatmapLayout layout, Color muted, int line, float s)
+    {
+        int rows = RowCount, columns = ColumnCount;
+        if (rows == 0 || columns == 0) return;
+        var last = layout.Cell(rows - 1, columns - 1);
+        int right = (int)Math.Ceiling(last.Right) + layout.RowTotalSpace, below = (int)Math.Ceiling(last.Bottom) + (int)(8 * s);
+        var color = Enabled ? ForeColor : muted;
+        const TextFormatFlags AtRight = Flags | TextFormatFlags.Right | TextFormatFlags.VerticalCenter;
+        Rectangle Beside(float top, float height) => new Rectangle(right - layout.RowTotalSpace, (int)top, layout.RowTotalSpace, (int)Math.Ceiling(height));
+
+        using var batch = new TwTextBatch(g);
+        if (_showRowTotals)
+        {
+            batch.DrawText(TwTexts.Current.Total, Font, Beside(layout.Grid.Top - (int)(6 * s) - line, line), muted, AtRight);
+            for (int r = 0; r < rows; r++)
+            {
+                var cell = layout.Cell(r, 0);
+                batch.DrawText(TotalText(GetRowTotal(r)), Font, Beside(cell.Y, cell.Height), color, AtRight);
+            }
+        }
+        if (!_showColumnTotals) return;
+        batch.DrawText(TwTexts.Current.Total, Font, new Rectangle(Padding.Left, below, layout.RowLabelWidth, line), muted, Flags);
+        for (int c = 0; c < columns; c += layout.ColumnTotalStep)
+        {
+            var cell = layout.Cell(0, c);
+            var text = TotalText(GetColumnTotal(c));
+            int width = TextWidth(text);
+            batch.DrawText(text, Font, new Rectangle((int)(cell.X + cell.Width / 2 - width / 2f), below, width, line), color, Flags);
+        }
+        if (_showRowTotals) batch.DrawText(TotalText(GrandTotal), Font, Beside(below, line), color, AtRight);
+    }
 
     private Color HighlightText => _highlightTextColor.IsEmpty ? ForeColor : _highlightTextColor;
 
-    private void DrawValue(Graphics g, double value, Rectangle box, Color color)
+    private void DrawValue(Graphics g, double value, Rectangle box, Color textColor)
     {
         var text = TwCharts.Format(value, _valueFormat);
         var size = TextRenderer.MeasureText(text, Font, Size.Empty, Flags);
-        if (size.Width <= box.Width - 2 && size.Height <= box.Height) TextRenderer.DrawText(g, text, Font, box, TwCharts.ReadableOn(color), ValueFlags);
+        if (size.Width <= box.Width - 2 && size.Height <= box.Height) TextRenderer.DrawText(g, text, Font, box, textColor, ValueFlags);
     }
 
-    private void DrawValue(TwTextBatch batch, double value, Rectangle box, Color color)
+    private void DrawValue(TwTextBatch batch, double value, Rectangle box, Color textColor)
     {
         var text = TwCharts.Format(value, _valueFormat);
         var size = batch.MeasureText(text, Font, Size.Empty, Flags);
-        if (size.Width <= box.Width - 2 && size.Height <= box.Height) batch.DrawText(text, Font, box, TwCharts.ReadableOn(color), ValueFlags);
+        if (size.Width <= box.Width - 2 && size.Height <= box.Height) batch.DrawText(text, Font, box, textColor, ValueFlags);
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -915,17 +1057,19 @@ public class TwHeatmap : Control, ITwChartControl, ITwChartItems
         }
 
         float radius = Math.Min(4 * s, Math.Min(layout.CellWidth, layout.CellHeight) / 4);
+        if (_showRowTotals || _showColumnTotals) PaintTotals(g, layout, muted, line, s);
+
         for (int r = 0; r < rows; r++)
         {
             for (int c = 0; c < columns; c++)
             {
+                bool dimmed = _isDimmed?.Invoke(r, c) == true;
                 var cell = layout.Cell(r, c);
                 var box = Rectangle.Round(new RectangleF(cell.X + gap / 2, cell.Y + gap / 2, Math.Max(1, cell.Width - gap), Math.Max(1, cell.Height - gap)));
                 double value = GetValue(r, c);
-                var color = GetCellColor(value);
-                if (!Enabled) color = TwCharts.Blend(color, surface, 0.5f);
+                var color = Faded(GetCellColor(value), surface, dimmed);
                 if (!double.IsNaN(value)) color = ShownCellColor(r, c, color, surface);
-                if (double.IsNaN(value)) PaintEmptyCell(g, box, radius, s, surface);
+                if (double.IsNaN(value)) PaintEmptyCell(g, box, radius, s, surface, dimmed);
                 else TwPainter.FillRounded(g, box, radius, color);
                 if (r * columns + c == _selected)
                     TwPainter.StrokeRounded(g, Rectangle.Inflate(box, (int)s, (int)s), radius + s, 2 * s, _selectionColor.IsEmpty ? ForeColor : _selectionColor);
@@ -935,9 +1079,11 @@ public class TwHeatmap : Control, ITwChartControl, ITwChartItems
                 float opened = Motion.IntroProgress(r + c);
                 if (_showValues && !double.IsNaN(value))
                 {
+                    var textColor = TwCharts.ReadableOn(color);
+                    if (dimmed) textColor = TwCharts.Blend(textColor, color, 0.5f);
                     // Açılan hücrenin değeri örtüsünün altında kalır; diğerleri hücrelerden sonra tek bağlamda çizilir.
-                    if (opened < 1f) DrawValue(g, value, box, color);
-                    else _paintedValues.Add((value, box, color));
+                    if (opened < 1f) DrawValue(g, value, box, textColor);
+                    else _paintedValues.Add((value, box, textColor));
                 }
                 if (opened < 1f)
                     TwPainter.FillRounded(g, Rectangle.Inflate(box, (int)Math.Ceiling(s), (int)Math.Ceiling(s)), radius + s, Color.FromArgb((int)(255 * (1 - Math.Max(0f, opened))), surface));
@@ -948,7 +1094,7 @@ public class TwHeatmap : Control, ITwChartControl, ITwChartItems
         if (_paintedValues.Count > 0)
         {
             using (var batch = new TwTextBatch(g))
-                foreach (var (value, box, color) in _paintedValues) DrawValue(batch, value, box, color);
+                foreach (var (value, box, textColor) in _paintedValues) DrawValue(batch, value, box, textColor);
             _paintedValues.Clear();
         }
 
@@ -1162,7 +1308,9 @@ public class TwHeatmap : Control, ITwChartControl, ITwChartItems
         get
         {
             var (min, max) = Scale();
-            return TwCharts.Format(min, _valueFormat) + " – " + TwCharts.Format(max, _valueFormat);
+            var range = TwCharts.Format(min, _valueFormat) + " – " + TwCharts.Format(max, _valueFormat);
+            var total = _showRowTotals || _showColumnTotals ? TotalText(GrandTotal) : "";
+            return total.Length > 0 ? range + ", " + TwTexts.Current.Total + ": " + total : range;
         }
     }
 

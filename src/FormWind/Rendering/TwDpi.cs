@@ -72,6 +72,30 @@ public static class TwDpi
         return (int)Math.Round(pixels * DeviceDpi(control) / 96f, MidpointRounding.AwayFromZero);
     }
 
+    /// <summary>
+    /// Scale of positions and sizes computed in code without a control at hand (1.25 at 125 %): the simulated DPI
+    /// (<see cref="Simulate(int)"/>) or <see cref="SystemDpi"/>, over 96. Class values are already scaled by FormWind: do not
+    /// multiply them. Under PerMonitorV2 use <see cref="Scale(Control, int)"/>, which knows the control's screen.
+    /// </summary>
+    public static float Factor => (DeviceDpiOverride ?? SystemDpi) / 96f;
+
+    /// <summary><paramref name="pixels"/> at 96 DPI multiplied by <see cref="Factor"/> and rounded.</summary>
+    public static int Scale(int pixels) => (int)Math.Round(pixels * Factor, MidpointRounding.AwayFromZero);
+
+    /// <summary>
+    /// A simulation (<see cref="Simulate(int)"/>) started or ended. Recompute sizes and fonts kept in static fields here: those
+    /// computed before the simulation stay at the old scale. Static event: unsubscribe objects that live shorter than the application.
+    /// Not raised when a window moves to another screen (WinForms' <c>DpiChanged</c>).
+    /// </summary>
+    public static event EventHandler? Changed;
+
+    private static void SetSimulatedDpi(int? dpi)
+    {
+        if (DeviceDpiOverride == dpi) return;
+        DeviceDpiOverride = dpi;
+        Changed?.Invoke(null, EventArgs.Empty);
+    }
+
     // Testler: sınıf değerlerinin ölçeklendiği ekran DPI'si (ör. %150 için 144). Uygulamalar Simulate kullanır.
     internal static int? DeviceDpiOverride { get; set; }
 
@@ -89,13 +113,15 @@ public static class TwDpi
     /// <c>AutoScaleMode</c> would enlarge them: a box whose padding and font grow but whose height was set in code clips its
     /// text only under the simulation. Give such sizes as classes (<c>h-[30px]</c>) or with <see cref="Scale(Control, int)"/>
     /// to check them at another scale. The setting is process-wide: use it from one UI thread, and dispose nested scopes in reverse order (each restores the
-    /// value it replaced).
+    /// value it replaced). Start it before the application's static fields are initialized (first line of <c>Main</c>): sizes and
+    /// fonts already computed with <see cref="Factor"/> or <see cref="Scale(int)"/> keep the old scale; <see cref="Changed"/> tells when to
+    /// compute them again.
     /// </summary>
     public static IDisposable Simulate(int dpi)
     {
         if (dpi < 48 || dpi > 960) throw new ArgumentOutOfRangeException(nameof(dpi), dpi, "48–960");
         var scope = new SimulationScope(DeviceDpiOverride);
-        DeviceDpiOverride = dpi;
+        SetSimulatedDpi(dpi);
         return scope;
     }
 
@@ -110,7 +136,7 @@ public static class TwDpi
         {
             if (_disposed) return;
             _disposed = true;
-            DeviceDpiOverride = _previous;
+            SetSimulatedDpi(_previous);
         }
     }
 

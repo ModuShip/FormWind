@@ -14,7 +14,7 @@ namespace FormWind;
 /// </summary>
 public sealed class TwMotionOptions
 {
-    private int? _durationMs, _distance;
+    private int? _durationMs, _distance, _maxCaptureMs;
 
     /// <summary>Length (ms); <c>null</c> takes the matching <see cref="TwMotion.Timings"/> value, 0 makes the change immediate.</summary>
     public int? DurationMs
@@ -63,6 +63,18 @@ public sealed class TwMotionOptions
     /// (<see cref="TwTransitionEventArgs.CaptureMs"/>).
     /// </summary>
     public TwTransitionCapture Capture { get; set; }
+
+    /// <summary>
+    /// With <see cref="TwTransition.CrossFade(System.Windows.Forms.Control, System.Action, TwMotionOptions)"/>: the longest
+    /// time (ms) taking the picture of the old look may take; <c>null</c> (the default) sets no limit. A capture cannot be
+    /// stopped halfway, so the limit works from the last one: when it took longer on this host, the next five transitions
+    /// go without a picture, as with <see cref="TwTransitionCapture.None"/>, and then the capture is tried and measured again.
+    /// </summary>
+    public int? MaxCaptureMs
+    {
+        get => _maxCaptureMs;
+        set => _maxCaptureMs = value is < 0 ? throw new ArgumentOutOfRangeException(nameof(value), value, "A capture time cannot be negative.") : value;
+    }
 
     /// <summary>
     /// Called once, on the UI thread, when the motion has fully finished: the last picture is gone, or the window has reached

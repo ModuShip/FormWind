@@ -25,8 +25,10 @@ internal static class TwParser
     private static readonly Regex ScaleStepRx = new Regex(@"^\d+(?:\.5)?$", Options);
 
     // Renk class'ları: önek-renk[-ton][/saydamlık] ya da önek-[#hex][/saydamlık]. "ring-offset", "ring"den önce denenmeli.
+    // Tireli adın (crit-tx) her parçasında bir harf vardır: yalnız rakamdan oluşan parça tondur (bg-crit-tx-500).
+    internal const string ColorName = "[a-z][a-z0-9]*(?:-[0-9]*[a-z][a-z0-9]*)*";
     private const string ColorTargets = "bg|text|border|divide|ring-offset|ring|shadow|from|via|to|fill|accent";
-    private static readonly Regex ColorRx = new Regex(@"^(" + ColorTargets + @")-([a-z][a-z0-9]*)(?:-(\d{2,3}))?(?:/(\d{1,3}))?$", Options);
+    private static readonly Regex ColorRx = new Regex(@"^(" + ColorTargets + ")-(" + ColorName + @")(?:-(\d{2,3}))?(?:/(\d{1,3}))?$", Options);
     private static readonly Regex ArbitraryColorRx = new Regex(@"^(" + ColorTargets + @")-\[(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})\](?:/(\d{1,3}))?$", Options);
     private static readonly Regex BorderSideRx = new Regex(@"^border-([xytrbl])(?:-(0|2|4|8))?$", Options);
     private static readonly Regex ShadowRx = new Regex(@"^shadow(?:-(" + TokenName + "))?$", Options);

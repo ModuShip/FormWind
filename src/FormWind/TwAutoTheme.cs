@@ -16,8 +16,9 @@ namespace FormWind;
 /// <c>Load</c> event and before they first appear (<c>WM_SHOWWINDOW</c>), so they are not seen unstyled; the provider is
 /// disposed with the form. <see cref="DarkMode"/> switches every form at once.
 /// <list type="bullet">
-/// <item><description>Forms that already have a provider (a field of type <see cref="TailwindProvider"/>, e.g. one added in the
-/// Designer) are left to it.</description></item>
+/// <item><description>Forms that already have a provider in use (a field of type <see cref="TailwindProvider"/> whose provider has a
+/// container or classes when the form appears, e.g. one added in the Designer) are left to it. <see cref="Exclude"/> and
+/// <see cref="Include"/> decide it explicitly for one form.</description></item>
 /// <item><description>Only top-level forms get a provider; MDI children and forms embedded as controls are styled by their
 /// parent's provider.</description></item>
 /// <item><description>Forms on other UI threads are found by a background check and styled from then on; the first form on such
@@ -211,14 +212,66 @@ public static class TwAutoTheme
         }
     }
 
-    /// <summary>The form has a field of type <see cref="TailwindProvider"/> holding a provider (it styles itself).</summary>
+    // Exclude / Include: forma açıkça verilen karar (true = stillenir); yoksa Filter ve HasOwnProvider belirler.
+    private static readonly ConditionalWeakTable<Form, StrongBox<bool>> Decisions = new ConditionalWeakTable<Form, StrongBox<bool>>();
+
+    /// <summary>
+    /// Leaves <paramref name="form"/> out of the automatic theme, whatever <see cref="Filter"/> says. Call it before the form is
+    /// shown (in its constructor); a form already styled gets its original look back.
+    /// </summary>
+    public static void Exclude(Form form)
+    {
+        Decide(form, false);
+        TailwindProvider? provider;
+        lock (Gate)
+        {
+            if (!Providers.TryGetValue(form, out provider)) return;
+            Providers.Remove(form);
+        }
+        OnFormThread(form, () =>
+        {
+            provider.AutoStyle = false;   // otomatik class'lar kalkınca özgün değerler döner
+            provider.Dispose();
+        });
+    }
+
+    /// <summary>
+    /// Styles <paramref name="form"/> although <see cref="Filter"/> leaves it out or it has a provider of its own; undoes
+    /// <see cref="Exclude"/>. A form already on screen is styled at once. MDI children and embedded forms are still styled by
+    /// their parent's provider.
+    /// </summary>
+    public static void Include(Form form)
+    {
+        Decide(form, true);
+        if (form.IsHandleCreated && form.Visible) OnFormThread(form, () => Attach(form));
+    }
+
+    private static void Decide(Form form, bool style)
+    {
+        if (form is null) throw new ArgumentNullException(nameof(form));
+        lock (Gate)
+        {
+            Decisions.Remove(form);
+            Decisions.Add(form, new StrongBox<bool>(style));
+        }
+    }
+
+    // Açık karar yoksa: kendi sağlayıcısı olan ve Filter'ın dışladığı formlar stillenmez.
+    private static bool ShouldStyle(Form form)
+    {
+        lock (Gate)
+            if (Decisions.TryGetValue(form, out var decision)) return decision.Value;
+        return !HasOwnProvider(form) && (Filter is not { } filter || filter(form));
+    }
+
+    /// <summary>The form has a field of type <see cref="TailwindProvider"/> holding a provider that is in use (it styles itself).</summary>
     internal static bool HasOwnProvider(Form form)
     {
         const System.Reflection.BindingFlags Fields = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public
             | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly;
         for (var type = form.GetType(); type != null && type != typeof(Form); type = type.BaseType)
             foreach (var field in type.GetFields(Fields))
-                if (typeof(TailwindProvider).IsAssignableFrom(field.FieldType) && field.GetValue(form) is TailwindProvider) return true;
+                if (typeof(TailwindProvider).IsAssignableFrom(field.FieldType) && field.GetValue(form) is TailwindProvider { IsInUse: true }) return true;
         return false;
     }
 
@@ -231,8 +284,7 @@ public static class TwAutoTheme
             if (!_installed || Providers.ContainsKey(form)) return;
             dark = _dark;
         }
-        if (form.IsDisposed || !form.TopLevel || form.IsMdiChild || HasOwnProvider(form)) return;
-        if (Filter is { } filter && !filter(form)) return;
+        if (form.IsDisposed || !form.TopLevel || form.IsMdiChild || !ShouldStyle(form)) return;
 
         var provider = new TailwindProvider
         {

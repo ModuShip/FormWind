@@ -694,9 +694,10 @@ Dosya varsayılan palet ve bileşenlerin (ya da `preset` ile seçilen görünüm
 | `TwPager` | Sayfalama (bkz. [DataGridView](#datagridview)). |
 | `TwField` | Etiket + düzenleyici + ipucu/hata metni; doğrulama kuralları (bkz. [Formlar](#formlar-doğrulama-maske-ve-diyaloglar)). |
 | `TwToolTip` | Stillenebilir ipucu: `Classes`; `Provider` verilirse koyu temayı izler. `AutoEllipsis`'in kestiği etiket (`truncate`, `TwSettingRow` başlığı) tam metnini, WinForms'un açık renkli ipucu yerine kendiliğinden bir `TwToolTip`'te gösterir; ipucu yalnızca metin gerçekten kesildiyse çıkar. |
-| `TwChip` | Metinli, isteğe bağlı simgeli ya da durum noktalı (`IconName`, `DotColor`) ve isteğe bağlı ✕'li hap (`Removable` → `RemoveClick`; Delete/Backspace de). `Clickable` onu düğme, `Checkable` açılıp kapanan bir süzgeç çipi yapar (`Checked`, `checked:` ile stillenir). Salt gösterim çipleri sekme durağı değildir. Bileşenler `chip`, `chip-primary`, `chip-success`, `chip-warning`, `chip-danger`; ✕ ekran okuyucuya ayrı bir "Kaldır" düğmesidir. Parçalar kendi önekleriyle stillenir: `icon:text-* icon:w-*` simge, `dot:bg-* dot:w-*` durum noktası (`dot:bg-*` noktayı `DotColor` olmadan da gösterir; `DotColor` önce gelir), `remove:text-* remove:hover:text-* remove:hover:bg-* remove:w-*` ✕; `gap-*` parçalar arası boşluk. `disabled:text-*` verilirse çip ayrıca soluklaşmaz; `focus-visible:ring-*` verilirse iç odak halkası yerine dış halka çizilir. |
+| `TwChip` | Metinli, isteğe bağlı simgeli ya da durum noktalı (`IconName`, `DotColor`) ve isteğe bağlı ✕'li hap (`Removable` → `RemoveClick`; Delete/Backspace de). `Clickable` onu düğme, `Checkable` açılıp kapanan bir süzgeç çipi yapar (`Checked`, `checked:` ile stillenir). Salt gösterim çipleri sekme durağı değildir. Bileşenler `chip`, `chip-primary`, `chip-success`, `chip-warning`, `chip-danger`; ✕ ekran okuyucuya ayrı bir "Kaldır" düğmesidir. Parçalar kendi önekleriyle stillenir: `icon:text-* icon:w-*` simge, `dot:bg-* dot:w-*` durum noktası (`dot:bg-*` noktayı `DotColor` olmadan da gösterir; `DotColor` önce gelir), `remove:text-* remove:hover:text-* remove:hover:bg-* remove:w-*` ✕; `gap-*` parçalar arası boşluk. `disabled:text-*` verilirse çip ayrıca soluklaşmaz; `focus-visible:ring-*` verilirse iç odak halkası yerine dış halka çizilir. `KeepDotWhenChecked = true` işaretlenen çipte onay işareti yerine renk noktasını bırakır (rengi kategoriyi gösteren süzgeçler). |
 | `TwToolbar` | Duyarlı araç çubuğu (bir `TwPanel`): çocuklar `gap-*` aralıkla tek satırda durur; sığmayanlar "daha fazla" (…) düğmesine geçer ve menüden çalışır (düğme tıklanır, onay kutusu değişir, `TwTabStrip` ya da `TwSelect` alt menü olur, diğerleri `OverflowItemClick`'i tetikler). Öğe başına: `SetAlignment` (`Start`/`End`), `SetPriority` (yüksek olan daha geç taşınır), `SetOverflow` (`AsNeeded`, `Never`, `Always`, `Shrink`: başlık bir şey taşınmadan önce daralır, `MinimumSize.Width`'e kadar). `Overflow = Scroll` olan `AutoSize` sekme şeridi de menüye geçmeden önce `MinimumScrollWidth`'e kadar daralır ve kayar. Menü `menu:` / `item:` alır, düğme `OverflowButton`'dır. İki satırlı pencere başlığı ("Kayıt Arşivi" / "Tümü · 740 kayıt") için `Shrink` öğesi olarak `TwHeading` kullanın. |
 | `TwHeading` | İki satırlı başlık: `Text` ve altında soluk `Subtitle`; dar kalınca ikisi de "…" ile biter. Başlık kontrolün class'larını (`text-[15px] font-semibold`), alt başlık `hint:` parçasını (`hint:text-xs hint:text-surface-500`) alır. `TwToolbar`'da `TwToolbarOverflow.Shrink` öğesi olarak altında kayıt sayısı olan pencere başlığıdır. |
+| `TwTextBlock` | Birden çok paragrafı (yardım sayfası, kavram açıklamaları) her biri için bir `Label` yerine tek kontrolde, tek yüzeyde çizer: `Paragraphs.Add(metin, TwTextParagraphKind.Heading / Body / Muted)`, toplu değişim için `Paragraphs.Reset(…)`. Genişlik sizindir, yükseklik metni izler (`AutoSize`). Başlıklar `label:`, soluk paragraflar `hint:`, aralık `gap-*`. Metin seçilemez; kopyalanacak metin için salt okunur `TwTextBox` kullanın. |
 | `TwPageHeader` | Sayfa başlığı: büyük `Title`, soluk `Subtitle` ve sağda eklenme sırasıyla eklenen kontroller (chip'ler, özet etiketi, düğmeler); pencere dar kalınca kontroller başlığın altına iner ve sarar (`IsStacked`). Yükseklik içeriği izler. Başlık `label:`, alt başlık `hint:`, aralık `gap-*`; `page-header` bileşeni. |
 | `TwCard` | Kart: `Title`, soluk `Description`, başlığın sağında kontroller (`kart.Header.Controls.Add(dugme)`) ve kartın diğer çocuklarından oluşan gövde (Dock / Anchor, başlığın altında). Başlık boşken kendini gizler; `HeaderGap` altındaki boşluktur. `card` bileşenini alır (kenarlık, köşe, dolgu, gölge); başlık `label:`, açıklama `hint:`. Yükseltilmiş ya da yarı saydam kart bir class uzaklıkta: `shadow-md`, `bg-white/70 backdrop-blur-md`. `flex` / `grid` gövde için karta bu class'ları alan bir `TwPanel` koyun (`Dock = Fill`). |
 | `TwFormHost` | Var olan bir `Form`'u pencere içinde sayfa olarak gösterir (`host.Form = new EskiForm()`): form, host'u dolduran kenarlıksız bir çocuk olur ve `Load`'u göründüğünde çalışır. `AutoScaleMode.None` ile tasarlanmış form bir kez DPI'ya ölçeklenir (`ScaleDesignSize`); başlığı `Title` / `TitleChanged` olarak sunulur ve `TitleTarget`'a (araç çubuğundaki `TwHeading`) kopyalanır; Enter / Esc `AcceptButton` / `CancelButton`'a basar (WinForms bunu yalnızca üst düzey pencerelerde yapar). Form `Close()` çağırınca host'tan çıkar ve `FormClosed` doğar. Diyalog olarak kalması gerekenler `TwSheet`'e. |
@@ -707,8 +708,38 @@ Dosya varsayılan palet ve bileşenlerin (ya da `preset` ile seçilen görünüm
 | `TwFilterBar` | Etkin süzgeçler `TwChip` olarak ("Hat: 3", ✕ ile kaldırılır; çipe tıklamak değeri değiştirir), sonda "+ Filtre ekle" menüsü. `TwFilter` türleri: `Select` (`Options`), `Text` (menüde metin kutusu), `Fixed` (her zaman uygulanır, ✕'siz), `Period` (çipin altındaki açılır pencerede `TwPeriodPicker` ile seçilen tarih aralığı: "Tarih: Son 90 gün"; `filter.Period` hazır dönemler ve vardiyalar için seçicidir, `GetPeriod(key)` günleri verir, `SetPeriod(key, start, end)` özel aralık atar, `SetValue` hazır dönemin metnini alır). `FiltersChanged`, `Values`, `SetValue`; `LoadValues` kayıtlı süzgeçleri olay tetiklemeden yükler. Dar çubukta çipler alt satıra geçer. |
 | `TwPeriodPicker` | Dönem seçici (`TwSelect` görünümünde): hazır dönemler (`Presets`: bugün, dün, son 7 / 30 / 90 gün, bu ay, geçen ay, bu yıl), "Özel aralık…" ve iki tıklamayla aralık seçilen takvim bir popover'da; `Shifts` verilirse üstte vardiya bölümü. `Start`, `End` (hazır dönem tarihle ilerler), `Shift`, `PeriodChanged`; `SetShiftHours("C", 22:00, 06:00)` vardiyaya saat verir (gece vardiyası başladığı güne aittir), `GetShiftWindows()` dönemin sorgulanacak zaman aralıklarını (seçili vardiyada gün başına bir aralık) ve `SelectCurrentShift()` şu an süren vardiyayı seçer; kapalı kutuda ↑/↓ hazır dönemler arasında gezer. Özel aralık kısa tarihle yazılır ("1.10.2026 – 31.10.2026"); `DateStyle = TwPeriodDateStyle.Abbreviated` ay adlarıyla ve yılı bir kez yazar ("1 – 31 Eki 2026", "28 Eki – 3 Kas 2026"), `DateFormat` iki uç için herhangi bir .NET biçimi alır; `TwFilterKind.Period` chip'i `FiltersChanged` doğurmadan güncellenir. |
 | `TwCommandPalette` | Ctrl+K komut paleti (bileşen): `Commands` (`Group`, `IconName`, `Shortcut`, `Keywords`) yazdıkça süzülür (aksan ve büyük/küçük harf gözetilmez, baştan eşleşen önce), grup başlıkları altında; ↑/↓, Enter, Esc. `AddSearch("kayıtlar", q => …)` yazılan için "… içinde ara" satırı ekler, `QueryCommands` sorguya göre satır üretir. `Attach(form)` kısayolu formun her yerinde dinler. |
-| `TwSheet` | Formu sahibinin içinde çerçevesiz bir sayfa olarak açar; arkadaki pencere karartılır (`DimColor`, `DimOpacity`). `TwSheet.ShowDialog(form, this)` ya da `FullScreen = true` ile sahibin içini dolduran sayfa. `TwSheet.Attach(this)` sonrası mevcut `ShowDialog(this)` çağrıları kod değişmeden sayfa olur (`Filter` ile seçilebilir); `DialogResult`, `AcceptButton`/`CancelButton` olduğu gibi çalışır, form kapanınca çerçevesini geri alır. |
+| `TwSheet` | Formu sahibinin içinde çerçevesiz bir sayfa olarak açar; arkadaki pencere karartılır (`DimColor`, `DimOpacity`). `TwSheet.ShowDialog(form, this)` ya da `FullScreen = true` ile sahibin içini dolduran sayfa. `TwSheet.Attach(this)` sonrası mevcut `ShowDialog(this)` çağrıları kod değişmeden sayfa olur (`Filter` ile seçilebilir); `DialogResult`, `AcceptButton`/`CancelButton` olduğu gibi çalışır, form kapanınca çerçevesini geri alır. Modal olmayan form için `TwSheet.Show(form, this)`; `Attach` ile `Show(this)` çağrıları da sayfa olsun diye `IncludeModeless = true`. `DimOpacity = 0` modal olmayan sayfada sahibi örtmez, kullanılabilir bırakır. |
 | `TwWindowChrome`, `TwCaptionButtons` | Başlık çubuğu olmayan pencere: `TwWindowChrome.Attach(this)` başlığı kaldırır, içerik üst kenara kadar uzar (kenar ya da araç çubuğu başlığın yerine geçer). Formun ve `AddDragSurface` ile verilen yüzeylerin boş yerinden (üstlerindeki etiket ve ikonlar dahil) pencere sürüklenir; çift tık büyütür, ekran kenarına sürükleme Aero Snap yapar, sağ tık sistem menüsünü açar; kenarlar (üst kenar `ResizeBorder` içinde) boyutlandırır. `TwCaptionButtons` küçült / büyüt / kapat düğmeleridir; `ButtonStyle = TwCaptionButtonStyle.Dots` onları yuvarlak kırmızı / sarı / yeşil noktalar olarak çizer (fare üstündeyken simgeler görünür; `CloseDotColor`, `MinimizeDotColor`, `MaximizeDotColor`). Başlık kaldırılınca pencere başlık kadar küçülür: Designer'daki `ClientSize` korunur ve formun `Resize` olayı gelir (`KeepClientSize = false` pencere boyutunu korur, içerik başlığın yerine uzar). Küçük çerçevesiz pencerelere Windows 11 yuvarlak köşesi için `TwNativeCorners.Round(form)` (ya da `Set(form, TwCornerPreference.RoundSmall)`). |
+
+### Ne için hangisi?
+
+Kendiniz yazmadan önce bakın; sık gereken parçaların çoğu hazırdır:
+
+| İhtiyaç | Kullanın |
+| --- | --- |
+| Tarih aralığı, hazır dönemler, vardiya | `TwPeriodPicker` (`Presets`, `Shifts`, `SetShiftHours`) |
+| Pencere içinde açılan form (sheet) | `TwSheet`; mevcut `ShowDialog(this)` çağrıları için `TwSheet.Attach(this)` |
+| Eski bir formu sayfa olarak göstermek | `TwFormHost` |
+| Yana kayan ya da sayfalanan kart şeridi | `TwCardStrip` |
+| Sığmayan süzgeç çipleri | `TwChipStrip`; süzgeç ekleme menüsüyle birlikte `TwFilterBar` |
+| Ctrl+K komut paleti, hızlı arama | `TwCommandPalette` |
+| Girintili, açılır kapanır ağaç tablo | `TwGrid.SetTree` ([Ağaç satırlar](#ağaç-satırlar)) |
+| Tabloda satır ya da hücre kilidi | `TwGrid.SetRowLock`, `TwGrid.SetCellLock` |
+| Tabloyu kendiniz boyarken seçim rengi | `TwGrid.GetSelectionColor`, `TwGrid.GetSelectionForeColor` |
+| KPI kartı | `TwStat` (`Unit`, `ValueScale`, `ShowTrend`) |
+| Yatay %100 yığılmış çubuk | `TwChart`, `Kind = TwChartKind.StackedBar100` |
+| Gün × saat, hat × gün yoğunluğu; yıl takvimi | `TwHeatmap` (`SetData`, `SetCalendar`) |
+| Olayların zaman çizelgesi, gruplara göre | `TwTimeline` (`Lane`, `ShowIntervals`) |
+| Çok paragraflı açıklama metni | `TwTextBlock` |
+| Kavram açıklaması (ⓘ) | `TwInfoTip` |
+| Koyu temayı izleyen ipucu | `TwToolTip` |
+| Bir düğmenin yanında onay | `TwConfirmPopover` |
+| Kendi başlık çubuğunuz | `TwWindowChrome` + `TwCaptionButtons` |
+| Çerçevesiz pencerede yuvarlak köşe, çerçeve rengi | `TwNativeCorners` (`Round`, `SetBorderColor`) |
+| Kendi çiziminizde çok sayıda yazı | `TwTextBatch` |
+| Koddaki pikselleri DPI'a ölçeklemek | `TwDpi.Scale`, `TwDpi.Factor` |
+
+Hepsini açık ve koyu temada, class'larıyla görmek için: `FormWind.Showcase --gallery`.
 
 ### Bileşenleri class'larla kurmak
 
@@ -829,6 +860,12 @@ var hucre = heatmap.GetCellBounds(satir, sutun); // seçili hücrenin (SelectedI
 heatmap.HighlightRows = new[] { duranHat };   // satırın arkasında soluk şerit, etiketi metin renginde
 heatmap.SetCalendar(new DateTime(2026, 1, 1), gunlukDurus); // gün başına bir değer: satırlar haftanın günleri, sütunlar haftalar
 heatmap.SelectedIndex = heatmap.GetCell(DateTime.Today);  // GetDate(satir, sutun) hücrenin gününü verir
+heatmap.ShowRowTotals = heatmap.ShowColumnTotals = true;    // sağda ve altta toplamlar, köşede genel toplam (GetRowTotal, GetColumnTotal)
+heatmap.IsDimmed = (satir, sutun) => !secilenGunler.Contains(sutun); // diğer hücreler soluklaşır; cevabı değişince Invalidate()
+
+timeline.Items.Add(new TwTimelineEvent(gun, 22, "DR-24410") { Lane = "Eksen-3" }); // Lane: her grup kendi satırında, ortak eksende
+timeline.Lanes = new[] { "Eksen-3", "Soğutma" };  // satır sırası; boşsa olaylardaki ilk görünme sırası
+timeline.ShowIntervals = true;                    // ardışık olayların arası ("9 gün"); dar aralıklar birleşir ("3 × ~4 gün")
 
 stat.ValueScale = 1.5f; stat.Unit = "dk";         // daha küçük sayı, birim taban çizgisinde
 stat.ShowTrend = false;
@@ -1273,6 +1310,7 @@ TwTransition.CrossFade(this, () => provider.DarkMode = !provider.DarkMode);   //
 ```
 
 - **Geçişin başlangıcı:** eski resim yeni görünüm boyanana kadar tutulur; bu yüzden tıklama ile solmanın ilk karesi arasında sayfanın boyanma süresi kadar bir bekleme olur (ağır bir inspector sayfasında yaklaşık 250 ms). Bunu kısaltmak için sayfanın tutamaçlarını `TwMotion.Prewarm(page)` ile önceden oluşturun (sayfa kurulurken ya da uygulama boştayken); yavaş olan sayfanın ilk boyanmasıdır.
+- **Yakalama bütçesi:** `new TwMotionOptions { MaxCaptureMs = 20 }` eski görünümün resmini almak bu kontrolde en son 20 ms'yi aştıysa sonraki beş geçişi resimsiz yapar (`TwTransitionCapture.None` gibi), sonra yeniden dener ve ölçer. Süren bir yakalama yarıda kesilemez. Süreyi `TwDiagnostics.TransitionCompleted`'ın `CaptureMs` değeri verir.
 
 - **Kayan panel:** `TwTransition.SlideIn(panel, TwEdge.Right)` bir kenar panelini (Inspector, filtreler) kenarından kayarak gösterir, `SlideOut` kayarak gizler (250 ms). Genişlik her karede değiştirilmez: yerleşim bir kez yapılır, panelin resmi yerine kayar ve ebeveynin geri kalanı yeni yerleşimine solar; yanındaki tablo her karede yeniden yerleşip yırtılmaz. Panelin yeni hâli, üstündeki eski görüntü bir anlığına ekran yakalamasından çıkarılarak ekrandan okunur (Windows 10 2004 ve sonrası; öncesinde `PrintWindow`). Ekran kaydı ya da paylaşımı bu anda eski görüntüyü bir kare görmeyebilir. `TwMotionOptions.IncludeMargin` panelin `Margin`'ini de onunla kaydırır; boşluğu FlowLayout, TableLayout ya da elle yerleşimde `Margin`'den gelen paneller içindir. Dock yerleşimi `Margin`'i yok sayar: yaslı bir panelde boşluğu üstün `Padding`'inde ya da onunla birlikte yaslanan bir ara panelde tutun (aksi halde kayan alan komşu kontrolün bir şeridini içerir).
 - **Hareketten sonra:** `TwMotionOptions.Completed`, bir geçiş ya da pencere hareketi tamamen bitince (son resim kalkınca, pencere yerine oturunca) UI iş parçacığında bir kez çağrılır. Hiçbir şey canlandırılmıyorsa (animasyon kapalı, süre 0, resmi alınacak bir şey yok, panel zaten istenen durumda) değişiklik uygulandıktan sonra, yöntem dönmeden önce eşzamanlı çağrılır. Değişiklik istisna atarsa çağrılmaz. `Task` döndüren aşırı yükler yoktur; bir hareketi `await` etmek için `Completed` içinden bir `TaskCompletionSource` tamamlayın.
@@ -1572,6 +1610,18 @@ dotnet pack FormWind.sln -c Release
 ```
 
 Paketler `artifacts/packages` klasörüne yazılır (`FormWind`, `FormWind.Krypton` ve `.snupkg` sembol paketleri). `FormWind` paketi FW001 çözümleyicisini `analyzers/dotnet/cs` altında içerir. Paketler SourceLink bilgisi taşır; hata ayıklayıcı FormWind'in kaynağına GitHub'dan girebilir. Derlemeler strong-name ile imzalıdır (`PublicKeyToken=1cea47bdc82de2bf`, anahtar depodaki `FormWind.snk`); imzalı .NET Framework uygulamaları da paketlere başvurabilir. NuGet sayfalarında `docs/nuget/` altındaki kısa İngilizce README'ler kullanılır. Yerel kullanım için bu klasörü Visual Studio'da Package Sources'a ekleyin. `v*` etiketi itildiğinde `.github/workflows/release.yml` paketleri nuget.org'a gönderir ve GitHub Release oluşturur (bkz. [CONTRIBUTING](CONTRIBUTING.md#releasing)).
+
+## Bilinen tuzaklar
+
+Hata olmayan ama ilk karşılaşmada zaman kaybettiren davranışlar:
+
+- **Class vermek olay tetikler.** `SetClasses` `Font`, `Padding` ve `Size`'ı değiştirir; WinForms o anda `FontChanged`, `Layout` ve `Resize` olaylarını verir. Bu olaylarda `Controls`'a ekleme yapan kod, o koleksiyonu dolaşan döngüyü bozar: kopya üzerinde dönün (`foreach (Control c in parent.Controls.Cast<Control>().ToArray())`).
+- **`Padding` ve yükseklik class'a aittir.** `p-*` alan bir kontrolde kodla verilen `Padding`, class'lar yeniden uygulanınca (hover, tema değişimi) geri yazılır; `TwTextBox`'ta yükseklik için `h-*` kullanın, tek satırlı yazı ortalanır.
+- **`TwTextBatch` ve şekiller.** Toplu yazı açıkken `Graphics`'e çizilen şekiller sırayı kaybeder ya da görünmez: önce şekilleri çizin, yazıları sonra tek `TwTextBatch`'te.
+- **Kendi sağlayıcısı olan form.** `TwAutoTheme`, `TailwindProvider`'ı kullanımda olan formu kendisi stillemez; kullanılmayan bir alan sayılmaz. Niyeti açık yazın: `TwAutoTheme.Exclude(form)` ve `Include(form)`. Class'larını `Shown`'da veren form için de `Exclude` çağırın.
+- **`Region` ve gölge.** Kendi `Region`'ını kuran kontrolde `rounded-*` köşeleri pürüzsüz değildir; `TwPanel` ya da `TwNativeCorners` kullanın.
+- **`TwDpi.Simulate` geç çağrılırsa** önceden hesaplanmış statik boyut ve fontlar eski ölçekte kalır: uygulamanın ilk satırlarında çağırın ya da `TwDpi.Changed`'de yeniden hesaplayın.
+- **`IsDimmed` ve `IntervalFormat` boyama sırasında çağrılır:** hızlı olmalı ve kontrolü değiştirmemelidir; cevabı değişince `Invalidate()` çağırın.
 
 ## Bilinen sınırlamalar ve yapılacaklar
 

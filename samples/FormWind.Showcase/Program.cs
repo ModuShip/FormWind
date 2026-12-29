@@ -10,8 +10,8 @@ namespace FormWind.Showcase
     {
         /// <summary>
         /// Normal çalıştırma: vitrin formunu açar (<c>--controls</c>: kontroller formu, <c>--presets</c>: hazır görünümler ve
-        /// AutoStyle; <c>--grid</c>: DataGridView özellikleri; <c>--charts</c>: grafik panosu; <c>--downtime</c>: duruş panosu (ısı haritası, halkalar, zaman çizelgesi, adımlar); <c>--preset fluent</c> temayı o paketle başlatır).
-        /// <c>--snapshot çıktı.png [--dark] [--controls|--presets|--grid|--charts|--downtime] [--preset ad] [--focus] [--dpi 192]</c>: formu ekran dışında açıp
+        /// AutoStyle; <c>--grid</c>: DataGridView özellikleri; <c>--charts</c>: grafik panosu; <c>--downtime</c>: duruş panosu (ısı haritası, halkalar, zaman çizelgesi, adımlar); <c>--gallery</c>: her kontrol class'larıyla; <c>--preset fluent</c> temayı o paketle başlatır).
+        /// <c>--snapshot çıktı.png [--dark] [--controls|--presets|--grid|--charts|--downtime|--gallery] [--preset ad] [--focus] [--dpi 192]</c>: formu ekran dışında açıp
         /// görüntüsünü kaydeder.
         /// <c>--dpi</c> formu başka DPI'lı bir ekrana taşınmış gibi ölçekler (WM_DPICHANGED); yalnızca uygulama PerMonitorV2
         /// çalışıyorsa etkilidir (App.config'teki DpiAwareness açıklamasına bakın). <c>--check-native-fonts</c> çizimden sonra
@@ -33,10 +33,12 @@ namespace FormWind.Showcase
             bool grid = Array.IndexOf(args, "--grid") >= 0;
             bool charts = Array.IndexOf(args, "--charts") >= 0;
             bool downtime = Array.IndexOf(args, "--downtime") >= 0;
+            bool gallery = Array.IndexOf(args, "--gallery") >= 0;
             if (args.Length >= 2 && args[0] == "--snapshot")
             {
                 bool dark = Array.IndexOf(args, "--dark") >= 0;
-                using var form = downtime ? new DowntimeForm { DarkMode = dark } : charts ? new ChartsForm { DarkMode = dark } : grid ? new GridForm { DarkMode = dark } : presets ? new PresetsForm { DarkMode = dark }
+                if (gallery) TwMotion.Enabled = false;   // grafikler açılış animasyonunun ortasında çizilmesin
+                using var form = gallery ? new GalleryForm { DarkMode = dark } : downtime ? new DowntimeForm { DarkMode = dark } : charts ? new ChartsForm { DarkMode = dark } : grid ? new GridForm { DarkMode = dark } : presets ? new PresetsForm { DarkMode = dark }
                     : controls ? (Form)new ControlsForm { DarkMode = dark } : new MainForm { DarkMode = dark };
                 if (Array.IndexOf(args, "--focus") >= 0 && form is MainForm main) main.Shown += (_, _) => main.FocusFirstInput();
                 if (form is GridForm gridForm) gridForm.Shown += (_, _) => gridForm.ShowcaseState();
@@ -59,7 +61,7 @@ namespace FormWind.Showcase
                 return 0;
             }
 
-            Application.Run(downtime ? new DowntimeForm() : charts ? new ChartsForm() : grid ? new GridForm() : presets ? new PresetsForm() : controls ? (Form)new ControlsForm() : new MainForm());
+            Application.Run(gallery ? new GalleryForm() : downtime ? new DowntimeForm() : charts ? new ChartsForm() : grid ? new GridForm() : presets ? new PresetsForm() : controls ? (Form)new ControlsForm() : new MainForm());
             return 0;
         }
     }

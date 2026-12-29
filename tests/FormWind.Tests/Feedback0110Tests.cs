@@ -154,7 +154,7 @@ public class Feedback0110Tests
     public void Color_name_rule_is_reported_in_the_exception() => Sta.Run(() =>
     {
         using var provider = new TailwindProvider();
-        var error = Assert.Throws<ArgumentException>(() => provider.Theme.SetColor("ui-card", Color.Red, Color.Blue));
+        var error = Assert.Throws<ArgumentException>(() => provider.Theme.SetColor("UiCard", Color.Red, Color.Blue));
         Assert.Contains("a-z and 0-9", error.Message);
     });
 

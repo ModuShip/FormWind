@@ -349,10 +349,38 @@ public class TwTextBox : TwPanel
         UpdateHeight();
     }
 
+    // h-* yüksekliği (cihaz pikseli); null = yazıdan ve iç boşluktan.
+    private int? _classHeight;
+
+    /// <summary>
+    /// The height an <c>h-*</c> class gives the box (device pixels); <c>null</c> = from the text and padding. Kept when the
+    /// font or padding changes later, which otherwise recalculates the height of a single-line box.
+    /// </summary>
+    internal int? ClassHeight
+    {
+        get => _classHeight;
+        set
+        {
+            if (_classHeight == value) return;
+            _classHeight = value;
+            UpdateHeight();
+        }
+    }
+
     private void UpdateHeight()
     {
         if (!_inner.Multiline)
-            Height = _inner.PreferredHeight + Padding.Vertical;
+            Height = _classHeight ?? _inner.PreferredHeight + Padding.Vertical;
+    }
+
+    // Tek satırlı native kutu yüksekliğini fonttan alır; kutu daha yüksekse (h-*, elle verilen boy) yazı ortalanır.
+    protected override void OnLayout(LayoutEventArgs levent)
+    {
+        base.OnLayout(levent);
+        if (_inner.Multiline) return;
+        var area = DisplayRectangle;
+        int top = area.Top + (area.Height - _inner.Height) / 2;
+        if (_inner.Top != top) _inner.Top = top;
     }
 
     /// <summary>

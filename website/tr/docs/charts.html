@@ -66,6 +66,7 @@ heat.CellClick += (s, e) => status.Text = heat.GetItemText(e.Row, e.Column);
 
 corr.ShowValues = true; corr.ValueFormat = "0.00"; corr.Minimum = -1; corr.Maximum = 1;   // korelasyon matrisi</code></pre>
 <p>Isı haritası darsa <code>CreateLegend()</code> göstergesini ayrı bir <code>TwHeatmapLegend</code> olarak döndürür; bu kontrol başka bir yere (kart başlığına, bir başlığın yanına) yerleştirilir. Isı haritası o zaman kendi göstergesini çizmez; gösterge onun verisini, renklerini ve metinlerini izler.</p>
+<p><code>ShowRowTotals</code> ve <code>ShowColumnTotals</code> toplamları ızgaranın yanına ve altına yazar. <code>IsDimmed = (satir, sutun) =&gt; …</code> diğerlerini öne çıkarmak için hücreleri soluklaştırır.</p>
 
 <h3 id="progress-rings">İlerleme halkaları</h3>
 <p><code>TwRingChart</code>, ortada büyük bir metnin çevresinde dıştan içe iç içe halkalar çizer: tek bir tamamlanma halkası ("6/9") ya da OEE = kullanılabilirlik × performans × kalite gibi bir çarpımın parçaları. Her halka <code>divide-*</code> izinin üzerinde saat yönünde dolar; iki ve daha çok halkada değerler bir göstergede listelenir.</p>
@@ -77,6 +78,7 @@ rings.SetData(("Kullanılabilirlik", 82.1), ("Performans", 91.3), ("Kalite", 95.
 <pre><code class="language-csharp">timeline.ValueFormat = "0 'dk'";
 timeline.Items.Add(new TwTimelineEvent(new DateTime(2026, 9, 17), 22, "DR-24410"));
 timeline.Items.Add(new TwTimelineEvent(new DateTime(2026, 9, 26), 31, "DR-24533"));</code></pre>
+<p>Olaylara <code>Lane</code> verilirse her grup ortak zaman ekseninde kendi satırında çizilir; <code>ShowIntervals</code> ardışık olayların arasındaki süreyi altlarına yazar, yazısına dar gelen aralıklar birleştirilir ("3 × ~4 gün").</p>
 
 <h3 id="stepper">Adım göstergesi</h3>
 <p><code>TwStepper</code> bir onay zinciri gibi akışları gösterir: <code>Vertical</code> (açıklama ve rozetlerle), <code>Horizontal</code> (kompakt etiketler) ya da <code>Segments</code>. Her <code>TwStep</code> <code>Pending</code>, <code>Current</code>, <code>Completed</code> ya da <code>Error</code> durumundadır.</p>

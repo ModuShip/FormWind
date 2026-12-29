@@ -52,7 +52,7 @@ public class ThemeJsonTests
     [Fact]
     public void Invalid_color_name_is_rejected()
     {
-        Assert.Throws<ArgumentException>(() => new TwTheme().SetColor("light-blue", Color.Blue));
+        Assert.Throws<ArgumentException>(() => new TwTheme().SetColor("light_blue", Color.Blue));
     }
 
     [Fact]

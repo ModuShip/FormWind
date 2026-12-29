@@ -19,11 +19,21 @@ public sealed class TwSheetOptions
     /// <summary>Color laid over the owner while the sheet is open.</summary>
     public Color DimColor { get; set; } = Color.Black;
 
-    /// <summary>Opacity of <see cref="DimColor"/> (0–1).</summary>
+    /// <summary>
+    /// Opacity of <see cref="DimColor"/> (0–1). With 0 a form opened with <c>Show</c> gets no layer behind it, so the owner
+    /// stays usable while the sheet is open.
+    /// </summary>
     public double DimOpacity { get; set; } = 0.4;
 
-    /// <summary>With <see cref="TwSheet.Attach(Form, TwSheetOptions?)"/>: which modal forms become sheets (<c>null</c> = all of them).</summary>
+    /// <summary>With <see cref="TwSheet.Attach(Form, TwSheetOptions?)"/>: which forms become sheets (<c>null</c> = all of them).</summary>
     public Func<Form, bool>? Filter { get; set; }
+
+    /// <summary>
+    /// With <see cref="TwSheet.Attach(Form, TwSheetOptions?)"/>: forms the owner opens with <c>Show(owner)</c> become sheets
+    /// too, not only modal ones (off by default). Forms without a frame (<c>FormBorderStyle.None</c>: popups, splash
+    /// windows) and FormWind's own windows stay as they are.
+    /// </summary>
+    public bool IncludeModeless { get; set; }
 
     internal TwSheetOptions Copy() => (TwSheetOptions)MemberwiseClone();
 }
@@ -32,7 +42,7 @@ public sealed class TwSheetOptions
 /// Opens a form as a sheet inside its owner window: without its frame, centered over the owner's content (or filling it,
 /// <see cref="TwSheetOptions.FullScreen"/>), with the owner dimmed behind it. The form stays a normal modal dialog —
 /// <c>DialogResult</c>, <c>AcceptButton</c> / <c>CancelButton</c> and validation work as before — and gets its frame back when
-/// it closes. <see cref="Attach(Form)"/> turns every modal form the owner opens into a sheet, so existing
+/// it closes. <see cref="Show(Form, Form)"/> does the same for a form that is not modal. <see cref="Attach(Form)"/> turns every modal form the owner opens into a sheet, so existing
 /// <c>ShowDialog(this)</c> calls need no change.
 /// <code>
 /// using var editor = new RecordEditorForm(record);
@@ -72,10 +82,40 @@ public static class TwSheet
         }
     }
 
+    /// <summary>
+    /// Shows <paramref name="sheet"/> as a sheet inside <paramref name="owner"/> without waiting for it, like
+    /// <see cref="Form.Show(IWin32Window)"/>; it is a sheet until it is closed or hidden.
+    /// </summary>
+    public static void Show(Form sheet, Form owner) => Show(sheet, owner, null);
+
+    /// <summary>
+    /// Shows <paramref name="sheet"/> as a sheet inside <paramref name="owner"/> without waiting for it. The owner stays
+    /// enabled but its dimmed content takes no clicks; with <see cref="TwSheetOptions.DimOpacity"/> 0 it is not covered.
+    /// </summary>
+    public static void Show(Form sheet, Form owner, TwSheetOptions? options)
+    {
+        if (sheet is null) throw new ArgumentNullException(nameof(sheet));
+        if (owner is null) throw new ArgumentNullException(nameof(owner));
+        EnsureHook();
+        Pending.Remove(sheet);
+        Pending.Add(sheet, new Request(owner, (options ?? new TwSheetOptions()).Copy()));
+        try
+        {
+            sheet.Show(owner);
+        }
+        finally
+        {
+            Pending.Remove(sheet);
+        }
+    }
+
     /// <summary>Every modal form <paramref name="host"/> owns opens as a sheet from now on.</summary>
     public static void Attach(Form host) => Attach(host, null);
 
-    /// <summary>Modal forms <paramref name="host"/> owns (those <see cref="TwSheetOptions.Filter"/> accepts) open as sheets from now on.</summary>
+    /// <summary>
+    /// Modal forms <paramref name="host"/> owns (those <see cref="TwSheetOptions.Filter"/> accepts) open as sheets from now on;
+    /// with <see cref="TwSheetOptions.IncludeModeless"/> also those opened with <c>Show(owner)</c>.
+    /// </summary>
     public static void Attach(Form host, TwSheetOptions? options)
     {
         if (host is null) throw new ArgumentNullException(nameof(host));
@@ -100,7 +140,12 @@ public static class TwSheet
 
     private static void OnShowing(Form form)
     {
-        if (form is TwSheetBackdrop || Open.TryGetValue(form, out _)) return;
+        if (form is TwSheetBackdrop) return;
+        if (Open.TryGetValue(form, out var open))
+        {
+            open.HiddenWithOwner = false;
+            return;
+        }
         Form? host;
         TwSheetOptions options;
         if (Pending.TryGetValue(form, out var request))
@@ -110,9 +155,10 @@ public static class TwSheet
         }
         else
         {
-            if (!form.Modal) return;
+            if (!form.Modal && !CanBeModelessSheet(form)) return;
             host = form.Owner ?? Control.FromHandle(GetWindow(form.Handle, GwOwner)) as Form;
             if (host is null || !Hosts.TryGetValue(host, out var hostOptions)) return;
+            if (!form.Modal && !hostOptions.IncludeModeless) return;
             if (hostOptions.Filter != null && !hostOptions.Filter(form)) return;
             options = hostOptions;
         }
@@ -120,6 +166,19 @@ public static class TwSheet
         var state = new SheetState(form, host, options);
         Open.Add(form, state);
         state.Begin();
+    }
+
+    // Çerçevesiz pencereler (açılır kartlar, bildirimler, solma resimleri) sayfaya çevrilmez.
+    private static bool CanBeModelessSheet(Form form) =>
+        form.TopLevel && form.FormBorderStyle != FormBorderStyle.None && form.GetType().Assembly != typeof(TwSheet).Assembly;
+
+    // Sahip küçültülünce önce Windows (byApplication = false), ardından WinForms gizleme iletisi gönderir: o sayfa sahibiyle
+    // birlikte geri gelir. Yalnız uygulamanın Hide çağrısı sayfayı bitirir.
+    private static void OnHiding(Form form, bool byApplication)
+    {
+        if (form.Modal || !Open.TryGetValue(form, out var state)) return;
+        if (!byApplication) state.HiddenWithOwner = true;
+        else if (!state.HiddenWithOwner) state.Hiding = true;
     }
 
     private static void OnClosed(SheetState state) => Open.Remove(state.Sheet);
@@ -155,6 +214,12 @@ public static class TwSheet
         public TwSheetOptions Options { get; }
         public TwSheetBackdrop? Backdrop { get; private set; }
 
+        /// <summary>The application is hiding the sheet; it stops being one once it is hidden.</summary>
+        public bool Hiding { get; set; }
+
+        /// <summary>Windows hid the sheet with its minimized owner; it comes back with it.</summary>
+        public bool HiddenWithOwner { get; set; }
+
         public void Begin()
         {
             // Çerçeve kalkınca istemci boyutu korunur: sayfa formun tasarlandığı boyda açılır.
@@ -163,14 +228,19 @@ public static class TwSheet
             Sheet.ClientSize = client;
             TwNativeCorners.Round(Sheet);
 
-            Backdrop = new TwSheetBackdrop(Host, Options);
-            Backdrop.Show(Host);
+            if (Sheet.Modal || Options.DimOpacity > 0)
+            {
+                Backdrop = new TwSheetBackdrop(Host, Options);
+                Backdrop.Show(Host);
+            }
             Place();
 
             Host.LocationChanged += OnHostMoved;
             Host.SizeChanged += OnHostMoved;
             Sheet.Shown += OnShown;
             Sheet.FormClosed += OnFormClosed;
+            Sheet.VisibleChanged += OnVisibleChanged;
+            Sheet.Disposed += OnDisposed;
         }
 
         private void OnShown(object? sender, EventArgs e)
@@ -180,11 +250,15 @@ public static class TwSheet
                 SetWindowPos(backdrop.Handle, Sheet.Handle, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate);
         }
 
+        // Form.WindowState konum olaylarından sonra güncellenir; pencerenin kendisine sorulur.
+        private bool IsHostMinimized => Host.IsHandleCreated && IsIconic(Host.Handle);
+
         private void OnHostMoved(object? sender, EventArgs e) => Place();
 
         private void Place()
         {
-            if (Host.IsDisposed || Sheet.IsDisposed) return;
+            // Küçültülmüş sahibin istemci alanı boştur: sayfa ona göre küçülüp ekran dışına gitmesin.
+            if (Host.IsDisposed || Sheet.IsDisposed || IsHostMinimized) return;
             var area = Host.RectangleToScreen(Host.ClientRectangle);
             if (Backdrop != null && !Backdrop.IsDisposed) Backdrop.Bounds = area;
             int margin = (int)Math.Round(Math.Max(0, Options.Margin) * TwDpi.DeviceDpi(Host) / 96f);
@@ -200,16 +274,28 @@ public static class TwSheet
             Sheet.Bounds = bounds;
         }
 
-        private void OnFormClosed(object? sender, FormClosedEventArgs e)
+        // Modal olmayan form kapanınca yok edilir: çerçevesi geri verilirse kapanmadan önce bir an görünür.
+        private void OnFormClosed(object? sender, FormClosedEventArgs e) => End(restoreFrame: Sheet.Modal);
+
+        private void OnDisposed(object? sender, EventArgs e) => End(restoreFrame: false);
+
+        private void OnVisibleChanged(object? sender, EventArgs e)
+        {
+            if (Hiding && !Sheet.Visible) End(restoreFrame: true);
+        }
+
+        private void End(bool restoreFrame)
         {
             Host.LocationChanged -= OnHostMoved;
             Host.SizeChanged -= OnHostMoved;
             Sheet.Shown -= OnShown;
             Sheet.FormClosed -= OnFormClosed;
+            Sheet.VisibleChanged -= OnVisibleChanged;
+            Sheet.Disposed -= OnDisposed;
             Backdrop?.Close();
             Backdrop?.Dispose();
             Backdrop = null;
-            if (!Sheet.IsDisposed)
+            if (restoreFrame && !Sheet.IsDisposed)
             {
                 // Form yeniden ShowDialog ile (sayfa olmadan) açılırsa kendi çerçevesiyle açılır.
                 var client = Sheet.ClientSize;
@@ -235,15 +321,16 @@ public static class TwSheet
 
         private IntPtr Callback(int code, IntPtr wParam, IntPtr lParam)
         {
-            if (code >= 0 && lParam != IntPtr.Zero && Marshal.ReadInt32(lParam, 2 * IntPtr.Size) == WmShowWindow
-                && Marshal.ReadIntPtr(lParam, IntPtr.Size) != IntPtr.Zero)
+            if (code >= 0 && lParam != IntPtr.Zero && Marshal.ReadInt32(lParam, 2 * IntPtr.Size) == WmShowWindow)
             {
+                bool showing = Marshal.ReadIntPtr(lParam, IntPtr.Size) != IntPtr.Zero, byApplication = Marshal.ReadIntPtr(lParam) == IntPtr.Zero;
                 var hwnd = Marshal.ReadIntPtr(lParam, IntPtr.Size == 8 ? 24 : 12);
                 if (Control.FromHandle(hwnd) is Form form)
                 {
                     try
                     {
-                        OnShowing(form);
+                        if (showing) OnShowing(form);
+                        else OnHiding(form, byApplication);
                     }
                     catch (Exception ex) when (!TwErrors.IsCritical(ex))
                     {
@@ -272,6 +359,9 @@ public static class TwSheet
 
     [DllImport("kernel32.dll")]
     private static extern uint GetCurrentThreadId();
+
+    [DllImport("user32.dll")]
+    private static extern bool IsIconic(IntPtr hwnd);
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetWindow(IntPtr hwnd, int command);

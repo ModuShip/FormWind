@@ -142,7 +142,7 @@ public class TwTabControl : Control
             _strip.Tabs.Clear();
             _strip.Tabs.AddRange(TabPages.Select(p => p.Text));
             _strip.Invalidate();
-            if (_strip.Tabs.Count > 0) _strip.SelectedIndex = Math.Max(0, Math.Min(selected, _strip.Tabs.Count - 1));
+            if (_strip.Tabs.Count > 0) _strip.SelectedIndex = selected;
             _strip.PerformLayout();
             PerformLayout();
             ShowSelected();
@@ -188,7 +188,9 @@ public class TwTabControl : Control
             };
             if (step != 0)
             {
-                SelectedIndex = (SelectedIndex + step + count) % count;
+                // Seçim yokken (AllowNoSelection) ileri ilk, geri son sayfaya gider.
+                int from = SelectedIndex < 0 && step < 0 ? 0 : SelectedIndex;
+                SelectedIndex = (from + step + count) % count;
                 return true;
             }
         }

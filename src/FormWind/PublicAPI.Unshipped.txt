@@ -197,3 +197,71 @@ FormWind.TwState.Last = 1048576 -> FormWind.TwState
 FormWind.TwState.Odd = 2097152 -> FormWind.TwState
 FormWind.TwState.Open = 8388608 -> FormWind.TwState
 FormWind.TwState.Positions = FormWind.TwState.First | FormWind.TwState.Last | FormWind.TwState.Odd | FormWind.TwState.Even -> FormWind.TwState
+FormWind.TwTabStrip.AllowNoSelection.get -> bool
+FormWind.TwTabStrip.AllowNoSelection.set -> void
+static FormWind.TwAutoTheme.Exclude(System.Windows.Forms.Form! form) -> void
+static FormWind.TwAutoTheme.Include(System.Windows.Forms.Form! form) -> void
+static FormWind.TwDpi.Changed -> System.EventHandler?
+static FormWind.TwDpi.Factor.get -> float
+static FormWind.TwDpi.Scale(int pixels) -> int
+static FormWind.TwGrid.GetSelectionColor(System.Windows.Forms.DataGridView! grid) -> System.Drawing.Color
+static FormWind.TwGrid.GetSelectionForeColor(System.Windows.Forms.DataGridView! grid) -> System.Drawing.Color
+override FormWind.TwTextBox.OnLayout(System.Windows.Forms.LayoutEventArgs! levent) -> void
+FormWind.TwChip.KeepDotWhenChecked.get -> bool
+FormWind.TwChip.KeepDotWhenChecked.set -> void
+FormWind.TwHeatmap.GetColumnTotal(int column) -> double
+FormWind.TwHeatmap.GetRowTotal(int row) -> double
+FormWind.TwHeatmap.IsDimmed.get -> System.Func<int, int, bool>?
+FormWind.TwHeatmap.IsDimmed.set -> void
+FormWind.TwHeatmap.ShowColumnTotals.get -> bool
+FormWind.TwHeatmap.ShowColumnTotals.set -> void
+FormWind.TwHeatmap.ShowRowTotals.get -> bool
+FormWind.TwHeatmap.ShowRowTotals.set -> void
+FormWind.TwMotionOptions.MaxCaptureMs.get -> int?
+FormWind.TwMotionOptions.MaxCaptureMs.set -> void
+FormWind.TwSheetOptions.IncludeModeless.get -> bool
+FormWind.TwSheetOptions.IncludeModeless.set -> void
+FormWind.TwTextBlock
+FormWind.TwTextBlock.ParagraphGap.get -> int
+FormWind.TwTextBlock.ParagraphGap.set -> void
+FormWind.TwTextBlock.Paragraphs.get -> FormWind.TwTextParagraphCollection!
+FormWind.TwTextBlock.TwTextBlock() -> void
+FormWind.TwTextParagraph
+FormWind.TwTextParagraph.Kind.get -> FormWind.TwTextParagraphKind
+FormWind.TwTextParagraph.Text.get -> string!
+FormWind.TwTextParagraph.TwTextParagraph(string! text, FormWind.TwTextParagraphKind kind = FormWind.TwTextParagraphKind.Body) -> void
+FormWind.TwTextParagraphCollection
+FormWind.TwTextParagraphCollection.Add(string! text, FormWind.TwTextParagraphKind kind = FormWind.TwTextParagraphKind.Body) -> void
+FormWind.TwTextParagraphCollection.Reset(System.Collections.Generic.IEnumerable<FormWind.TwTextParagraph!>! paragraphs) -> void
+FormWind.TwTextParagraphKind
+FormWind.TwTextParagraphKind.Body = 0 -> FormWind.TwTextParagraphKind
+FormWind.TwTextParagraphKind.Heading = 1 -> FormWind.TwTextParagraphKind
+FormWind.TwTextParagraphKind.Muted = 2 -> FormWind.TwTextParagraphKind
+FormWind.TwTexts.IntervalAverage.get -> string!
+FormWind.TwTexts.IntervalAverage.set -> void
+FormWind.TwTexts.IntervalDays.get -> string!
+FormWind.TwTexts.IntervalDays.set -> void
+FormWind.TwTexts.IntervalHours.get -> string!
+FormWind.TwTexts.IntervalHours.set -> void
+FormWind.TwTexts.IntervalMinutes.get -> string!
+FormWind.TwTexts.IntervalMinutes.set -> void
+FormWind.TwTimeline.IntervalFormat.get -> System.Func<System.TimeSpan, string!>?
+FormWind.TwTimeline.IntervalFormat.set -> void
+FormWind.TwTimeline.Lanes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+FormWind.TwTimeline.Lanes.set -> void
+FormWind.TwTimeline.ShowIntervals.get -> bool
+FormWind.TwTimeline.ShowIntervals.set -> void
+FormWind.TwTimelineEvent.Lane.get -> string!
+FormWind.TwTimelineEvent.Lane.set -> void
+override FormWind.TwTextBlock.AutoSize.get -> bool
+override FormWind.TwTextBlock.AutoSize.set -> void
+override FormWind.TwTextBlock.CreateAccessibilityInstance() -> System.Windows.Forms.AccessibleObject!
+override FormWind.TwTextBlock.DefaultSize.get -> System.Drawing.Size
+override FormWind.TwTextBlock.GetPreferredSize(System.Drawing.Size proposedSize) -> System.Drawing.Size
+override FormWind.TwTextBlock.OnFontChanged(System.EventArgs! e) -> void
+override FormWind.TwTextBlock.OnPaddingChanged(System.EventArgs! e) -> void
+override FormWind.TwTextBlock.OnPaint(System.Windows.Forms.PaintEventArgs! e) -> void
+override FormWind.TwTextBlock.OnTextChanged(System.EventArgs! e) -> void
+override FormWind.TwTextBlock.SetBoundsCore(int x, int y, int width, int height, System.Windows.Forms.BoundsSpecified specified) -> void
+static FormWind.TwSheet.Show(System.Windows.Forms.Form! sheet, System.Windows.Forms.Form! owner) -> void
+static FormWind.TwSheet.Show(System.Windows.Forms.Form! sheet, System.Windows.Forms.Form! owner, FormWind.TwSheetOptions? options) -> void

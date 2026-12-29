@@ -694,9 +694,10 @@ The file is added on top of the default palette and components (or the preset ch
 | `TwPager` | Paging (see [DataGridView](#datagridview)). |
 | `TwField` | Label + editor + hint/error text; validation rules (see [Forms](#forms-validation-masks-and-dialogs)). |
 | `TwToolTip` | Stylable tooltip: `Classes`; follows dark mode when `Provider` is set. A label that `AutoEllipsis` cuts short (`truncate`, the caption of a `TwSettingRow`) shows its full text in a `TwToolTip` on its own, instead of WinForms' light tooltip, and only while the text is actually cut. |
-| `TwChip` | A pill with a text, an optional icon or status dot (`IconName`, `DotColor`) and an optional ✕ (`Removable` → `RemoveClick`, also Delete/Backspace). `Clickable` makes it a button, `Checkable` a filter chip that turns on and off (`Checked`, styled with `checked:`). Display chips are not tab stops. Components `chip`, `chip-primary`, `chip-success`, `chip-warning`, `chip-danger`; the ✕ is a separate "Remove" button for screen readers. The parts take their own prefixes: `icon:text-* icon:w-*` the icon, `dot:bg-* dot:w-*` the status dot (`dot:bg-*` shows the dot without `DotColor`; `DotColor` wins), `remove:text-* remove:hover:text-* remove:hover:bg-* remove:w-*` the ✕; `gap-*` the space between parts. With `disabled:text-*` the chip is not dimmed again; with `focus-visible:ring-*` an outer ring replaces its own focus ring. |
+| `TwChip` | A pill with a text, an optional icon or status dot (`IconName`, `DotColor`) and an optional ✕ (`Removable` → `RemoveClick`, also Delete/Backspace). `Clickable` makes it a button, `Checkable` a filter chip that turns on and off (`Checked`, styled with `checked:`). Display chips are not tab stops. Components `chip`, `chip-primary`, `chip-success`, `chip-warning`, `chip-danger`; the ✕ is a separate "Remove" button for screen readers. The parts take their own prefixes: `icon:text-* icon:w-*` the icon, `dot:bg-* dot:w-*` the status dot (`dot:bg-*` shows the dot without `DotColor`; `DotColor` wins), `remove:text-* remove:hover:text-* remove:hover:bg-* remove:w-*` the ✕; `gap-*` the space between parts. With `disabled:text-*` the chip is not dimmed again; with `focus-visible:ring-*` an outer ring replaces its own focus ring. `KeepDotWhenChecked = true` leaves the colored dot of a checked chip in place of the check mark (filters whose color names a category). |
 | `TwToolbar` | A responsive toolbar (a `TwPanel`): children sit in one row with `gap-*`; items that do not fit move to a "more" (…) button whose menu runs them (a button is clicked, a check box toggled, a `TwTabStrip` or `TwSelect` becomes a submenu, other items raise `OverflowItemClick`). Per item: `SetAlignment` (`Start`/`End`), `SetPriority` (higher moves later), `SetOverflow` (`AsNeeded`, `Never`, `Always`, `Shrink`: a title gets narrower before anything moves, down to its `MinimumSize.Width`). An `AutoSize` tab strip with `Overflow = Scroll` also narrows, down to its `MinimumScrollWidth`, and scrolls before it moves to the menu. The menu takes `menu:` / `item:`, the button is `OverflowButton`. For a two-line window title ("Records" / "All · 740 records") use a `TwHeading` as the `Shrink` item. |
 | `TwHeading` | A two-line title: `Text` and a muted `Subtitle` under it, each ending with "…" when narrow. The title takes the control's classes (`text-[15px] font-semibold`), the subtitle `hint:` (`hint:text-xs hint:text-surface-500`). As a `TwToolbar` item with `TwToolbarOverflow.Shrink` it is the window title with a record count under it. |
+| `TwTextBlock` | Draws several paragraphs (a help page, definitions) in one control on one surface instead of a `Label` each: `Paragraphs.Add(text, TwTextParagraphKind.Heading / Body / Muted)`, `Paragraphs.Reset(…)` to replace them all. The width is yours, the height follows the text (`AutoSize`). Headings take `label:`, muted paragraphs `hint:`, the space between them `gap-*`. The text cannot be selected; use a read-only `TwTextBox` for text to copy. |
 | `TwPageHeader` | The header of a page: a large `Title`, a muted `Subtitle` and the controls added to it on the right (chips, a summary label, buttons) in the order they were added; when the window is too narrow the controls move under the title and wrap (`IsStacked`). The height follows the content. Title `label:`, subtitle `hint:`, spacing `gap-*`; `page-header` component. |
 | `TwCard` | A card: `Title`, a muted `Description` and controls on the header's right (`card.Header.Controls.Add(button)`), and a body made of the card's other children (Dock / Anchor, under the header). The header hides itself while it is empty; `HeaderGap` is the space under it. Gets the `card` component (border, radius, padding, shadow); title `label:`, description `hint:`. A raised or translucent card is a class away: `shadow-md`, `bg-white/70 backdrop-blur-md`. For a `flex` / `grid` body put a `TwPanel` with those classes in the card (`Dock = Fill`). |
 | `TwFormHost` | Shows an existing `Form` as a page inside a window (`host.Form = new OldForm()`): the form becomes a borderless child that fills the host and its `Load` runs when it appears. A form designed with `AutoScaleMode.None` is scaled once to the DPI (`ScaleDesignSize`); its title is offered as `Title` / `TitleChanged` and copied to `TitleTarget` (the toolbar's `TwHeading`); Enter / Esc press its `AcceptButton` / `CancelButton`, which WinForms only does for top-level windows. When the form calls `Close()` it leaves the host and `FormClosed` is raised. Dialogs that should stay dialogs belong in `TwSheet`. |
@@ -707,8 +708,38 @@ The file is added on top of the default palette and components (or the preset ch
 | `TwFilterBar` | Applied filters as `TwChip`s ("Line: 3", removed with ✕; clicking a chip changes the value), followed by a "+ Add filter" menu. `TwFilter` kinds: `Select` (`Options`), `Text` (a text box in the menu), `Fixed` (always applied, no ✕), `Period` (a date range from a `TwPeriodPicker` in a popup under the chip: "Date: Last 90 days"; `filter.Period` is the picker for presets and shifts, `GetPeriod(key)` returns the days, `SetPeriod(key, start, end)` sets a custom range, and `SetValue` takes the text of a preset). `FiltersChanged`, `Values`, `SetValue`; `LoadValues` restores saved filters without raising events. Chips wrap onto more lines when the bar is narrow. |
 | `TwPeriodPicker` | Period picker (looks like a `TwSelect`): presets (`Presets`: today, yesterday, last 7 / 30 / 90 days, this month, last month, this year), "Custom range…" and a calendar where two clicks pick a range, in a popover; with `Shifts`, a shift segment on top. `Start`, `End` (a preset moves on with the date), `Shift`, `PeriodChanged`; `SetShiftHours("C", 22:00, 06:00)` gives a shift its hours (a night shift belongs to the day it starts), `GetShiftWindows()` returns the time windows to query for the period (one per day with a shift selected) and `SelectCurrentShift()` selects the shift running now; ↑/↓ on the closed box step through the presets. A custom range is written with short dates ("1.10.2026 – 31.10.2026"); `DateStyle = TwPeriodDateStyle.Abbreviated` writes month names with the year once ("1 – 31 Oct 2026", "28 Oct – 3 Nov 2026"), `DateFormat` takes any .NET format for both ends; a `TwFilterKind.Period` chip follows without raising `FiltersChanged`. |
 | `TwCommandPalette` | Ctrl+K command palette (component): `Commands` (`Group`, `IconName`, `Shortcut`, `Keywords`) are filtered as you type (ignoring case and accents, prefix matches first) under group headings; ↑/↓, Enter, Esc. `AddSearch("records", q => …)` adds a "Search … in records" row for the query, `QueryCommands` adds rows of its own. `Attach(form)` listens for the shortcut anywhere in the form. |
-| `TwSheet` | Opens a form as a frameless sheet inside its owner, with the owner dimmed behind it (`DimColor`, `DimOpacity`). `TwSheet.ShowDialog(form, this)`, or with `FullScreen = true` a sheet that fills the owner. After `TwSheet.Attach(this)`, existing `ShowDialog(this)` calls open sheets without code changes (`Filter` picks which); `DialogResult` and `AcceptButton`/`CancelButton` work as before, and the form gets its frame back when it closes. |
+| `TwSheet` | Opens a form as a frameless sheet inside its owner, with the owner dimmed behind it (`DimColor`, `DimOpacity`). `TwSheet.ShowDialog(form, this)`, or with `FullScreen = true` a sheet that fills the owner. After `TwSheet.Attach(this)`, existing `ShowDialog(this)` calls open sheets without code changes (`Filter` picks which); `DialogResult` and `AcceptButton`/`CancelButton` work as before, and the form gets its frame back when it closes. For a form that is not modal use `TwSheet.Show(form, this)`; with `Attach`, `IncludeModeless = true` turns `Show(this)` calls into sheets too. With `DimOpacity = 0` a modeless sheet does not cover its owner, which stays usable. |
 | `TwWindowChrome`, `TwCaptionButtons` | Window without a title bar: `TwWindowChrome.Attach(this)` removes the caption so the content reaches the top edge (a side bar or tool bar takes its place). Empty areas of the form and of the surfaces given to `AddDragSurface` (with their labels and icons) move the window; double-click maximizes, dragging to a screen edge snaps (Aero Snap), right-click opens the system menu, and the edges resize (the top edge within `ResizeBorder`). `TwCaptionButtons` are the minimize / maximize / close buttons; `ButtonStyle = TwCaptionButtonStyle.Dots` draws them as round red / yellow / green dots (glyphs appear while the mouse is over them; `CloseDotColor`, `MinimizeDotColor`, `MaximizeDotColor`). Removing the caption makes the window smaller by its height, so the Designer's `ClientSize` stays and the form gets its `Resize` (`KeepClientSize = false` keeps the window's size and lets the content take the caption's place). For Windows 11 rounded corners on small frameless windows use `TwNativeCorners.Round(form)` (or `Set(form, TwCornerPreference.RoundSmall)`). |
+
+### Which one for what?
+
+Look here before writing your own; most of the parts applications often need are ready:
+
+| Need | Use |
+| --- | --- |
+| Date range, preset periods, shift | `TwPeriodPicker` (`Presets`, `Shifts`, `SetShiftHours`) |
+| A form that opens inside its window (sheet) | `TwSheet`; for existing `ShowDialog(this)` calls `TwSheet.Attach(this)` |
+| Showing an old form as a page | `TwFormHost` |
+| A strip of cards with pages | `TwCardStrip` |
+| Filter chips that do not fit | `TwChipStrip`; with a menu that adds filters, `TwFilterBar` |
+| Ctrl+K command palette, quick search | `TwCommandPalette` |
+| Indented, collapsible tree table | `TwGrid.SetTree` ([Tree rows](#tree-rows)) |
+| Locked rows or cells in a grid | `TwGrid.SetRowLock`, `TwGrid.SetCellLock` |
+| The selection color when you paint grid cells yourself | `TwGrid.GetSelectionColor`, `TwGrid.GetSelectionForeColor` |
+| KPI card | `TwStat` (`Unit`, `ValueScale`, `ShowTrend`) |
+| Horizontal 100% stacked bars | `TwChart`, `Kind = TwChartKind.StackedBar100` |
+| Density by day × hour or line × day; a year calendar | `TwHeatmap` (`SetData`, `SetCalendar`) |
+| Events over time, by group | `TwTimeline` (`Lane`, `ShowIntervals`) |
+| Explanatory text of several paragraphs | `TwTextBlock` |
+| Explaining a term (ⓘ) | `TwInfoTip` |
+| A tooltip that follows the dark mode | `TwToolTip` |
+| Confirmation next to a button | `TwConfirmPopover` |
+| Your own title bar | `TwWindowChrome` + `TwCaptionButtons` |
+| Rounded corners and border color of a frameless window | `TwNativeCorners` (`Round`, `SetBorderColor`) |
+| Many texts in your own painting | `TwTextBatch` |
+| Scaling pixels in code to the DPI | `TwDpi.Scale`, `TwDpi.Factor` |
+
+To see them in the light and dark theme with their classes: `FormWind.Showcase --gallery`.
 
 ### Building components with classes
 
@@ -829,6 +860,12 @@ var cell = heatmap.GetCellBounds(row, column);   // place a popover next to the 
 heatmap.HighlightRows = new[] { stoppedLine };  // faint band behind the row, its label in the text color
 heatmap.SetCalendar(new DateTime(2026, 1, 1), downtimePerDay); // one value per day: weekdays as rows, weeks as columns
 heatmap.SelectedIndex = heatmap.GetCell(DateTime.Today);    // GetDate(row, column) gives a cell's day
+heatmap.ShowRowTotals = heatmap.ShowColumnTotals = true;    // totals on the right and below, all cells in the corner (GetRowTotal, GetColumnTotal)
+heatmap.IsDimmed = (row, column) => !chosenDays.Contains(column); // the other cells fade; call Invalidate() when the answer changes
+
+timeline.Items.Add(new TwTimelineEvent(day, 22, "DR-24410") { Lane = "Axis 3" }); // Lane: each group on its own row, one axis
+timeline.Lanes = new[] { "Axis 3", "Coolant" };   // order of the rows; empty = order of first appearance
+timeline.ShowIntervals = true;                    // time between consecutive events ("9 d"); narrow ones are joined ("3 × ~4 d")
 
 stat.ValueScale = 1.5f; stat.Unit = "min";        // smaller number, unit on its baseline
 stat.ShowTrend = false;
@@ -1273,6 +1310,7 @@ TwTransition.CrossFade(this, () => provider.DarkMode = !provider.DarkMode);   //
 ```
 
 - **Start of a cross-fade:** the old picture is held until the new look is painted, so between the click and the first frame of the fade there is a wait about as long as the page takes to paint (around 250 ms on a heavy inspector page). Create the page's handles beforehand with `TwMotion.Prewarm(page)` (when the page is built, or while the application is idle) to shorten it; the first paint of a page is the slow one.
+- **Capture budget:** with `new TwMotionOptions { MaxCaptureMs = 20 }`, when taking the picture of the old look last took longer than 20 ms on this control, the next five transitions go without one (like `TwTransitionCapture.None`), then it is tried and measured again. A running capture cannot be stopped halfway. `CaptureMs` of `TwDiagnostics.TransitionCompleted` gives the time.
 
 - **Sliding panel:** `TwTransition.SlideIn(panel, TwEdge.Right)` shows a side panel (an inspector, filters) sliding in from its edge and `SlideOut` hides it sliding out (250 ms). The width is not changed frame by frame: the layout is done once, a picture of the panel slides into its place and the rest of the parent cross-fades to its new layout, so a grid beside it is not relaid out and torn every frame. The panel's new look is read from the screen while the old picture above it is left out of screen capture for a moment (Windows 10 2004 and later; `PrintWindow` before that). A screen recording or share may miss the old picture for that one frame. `TwMotionOptions.IncludeMargin` slides the panel's `Margin` with it, so it is meant for panels whose gap comes from `Margin` in a FlowLayout, TableLayout or manual layout; Dock layout ignores `Margin`, so for a docked panel keep the gap in the parent's `Padding` or in a spacer panel docked with it (otherwise the slid area includes a strip of the neighbor).
 - **After a motion:** `TwMotionOptions.Completed` is called once, on the UI thread, when a transition or window motion has fully finished (the last picture is gone, the window is in place). When nothing is animated (animations off, zero duration, nothing on screen to take a picture of, a panel already in the asked state) it is called synchronously, after the change is applied and before the method returns. It is not called when the change throws. There are no `Task`-returning overloads; to `await` a motion, complete a `TaskCompletionSource` from `Completed`.
@@ -1570,6 +1608,18 @@ dotnet pack FormWind.sln -c Release
 ```
 
 Packages are written to `artifacts/packages` (`FormWind`, `FormWind.Krypton` and `.snupkg` symbol packages). The `FormWind` package includes the FW001 analyzer under `analyzers/dotnet/cs`. Packages include SourceLink information, so the debugger can step into FormWind's source from GitHub. The assemblies are strong-named (`PublicKeyToken=1cea47bdc82de2bf`, key `FormWind.snk` in the repository), so strong-named .NET Framework applications can reference them. The NuGet pages use the short READMEs in `docs/nuget/`. For local use, add this folder to Package Sources in Visual Studio. Pushing a `v*` tag runs `.github/workflows/release.yml`, which publishes the packages to nuget.org and creates the GitHub Release (see [CONTRIBUTING](CONTRIBUTING.md#releasing)).
+
+## Known pitfalls
+
+Behavior that is not a bug but costs time the first time you meet it:
+
+- **Applying classes raises events.** `SetClasses` changes `Font`, `Padding` and `Size`, and WinForms raises `FontChanged`, `Layout` and `Resize` right then. Code that adds to `Controls` in those events breaks a loop over that collection: loop over a copy (`foreach (Control c in parent.Controls.Cast<Control>().ToArray())`).
+- **`Padding` and height belong to the classes.** On a control with `p-*`, a `Padding` set in code is written back when its classes are applied again (hover, theme change); for the height of a `TwTextBox` use `h-*`, its single line is centered.
+- **`TwTextBatch` and shapes.** Shapes drawn on the `Graphics` while a batch is open lose their order or do not appear: draw the shapes first, then the texts in one `TwTextBatch`.
+- **A form with its own provider.** `TwAutoTheme` does not style a form whose `TailwindProvider` is in use; an unused field does not count. State the intent: `TwAutoTheme.Exclude(form)` and `Include(form)`. Call `Exclude` for a form that gives its classes in `Shown`, too.
+- **`Region` and corners.** On a control that sets its own `Region`, `rounded-*` corners are not smooth; use `TwPanel` or `TwNativeCorners`.
+- **`TwDpi.Simulate` called late** leaves static sizes and fonts computed before it at the old scale: call it in the first lines of the application, or compute them again in `TwDpi.Changed`.
+- **`IsDimmed` and `IntervalFormat` are called while painting:** they must be fast and must not change the control; call `Invalidate()` when their answer changes.
 
 ## Known limitations and roadmap
 

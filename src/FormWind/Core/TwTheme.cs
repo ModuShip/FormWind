@@ -20,7 +20,7 @@ public sealed partial class TwTheme
     // İlk statik alan: GDI+ başlamadan WinForms DPI ayarı uygulanır (bkz. TwDpi).
     private static readonly bool DpiReady = TwDpi.EnsureInitialized();
 
-    private static readonly Regex ColorNameRx = new Regex("^[a-z][a-z0-9]*$", RegexOptions.CultureInvariant);
+    private static readonly Regex ColorNameRx = new Regex("^" + TwParser.ColorName + @"\z", RegexOptions.CultureInvariant);
 
     // Paletler bir kez çözülür (v4'ün OKLCH dönüşümü tema başına tekrarlanmasın). Varsayılan tema (Current) bunları
     // kullandığından ondan önce başlatılmalı: statik alanlar yazım sırasıyla başlar.
@@ -484,15 +484,17 @@ public sealed partial class TwTheme
 
     /// <summary>Adds or overrides a palette color. When <paramref name="shade"/> is empty the color is used without a shade (<c>bg-brand</c>).</summary>
     /// <remarks>
-    /// A color name starts with a lowercase letter and holds only <c>a-z</c> and <c>0-9</c>: no hyphen, since <c>-</c> separates
-    /// the shade (<c>bg-uicard-500</c>), so write <c>uicard</c>, not <c>ui-card</c>. Names that start like a border side
-    /// (<c>line</c>, <c>top</c>, <c>left</c>) are fine: <c>border-line</c> is the border color, not a side width.
+    /// A color name starts with a lowercase letter and holds only <c>a-z</c>, <c>0-9</c> and single hyphens between its parts
+    /// (<c>tx3</c>, <c>crit-tx</c>). Each part needs a letter, since a part of digits only is the shade: <c>bg-crit-tx-500</c>
+    /// is shade 500 of <c>crit-tx</c>. Names that start like a border side (<c>line</c>, <c>top</c>, <c>left</c>) are fine:
+    /// <c>border-line</c> is the border color, not a side width. A color wins over a utility of the same name, so avoid names
+    /// that complete one (<c>gradient-to-r</c> would take over <c>bg-gradient-to-r</c>).
     /// </remarks>
     /// <exception cref="ArgumentException"><paramref name="name"/> breaks the naming rule.</exception>
     public void SetColor(string name, string shade, Color color)
     {
         if (name is null || !ColorNameRx.IsMatch(name))
-            throw new ArgumentException("A color name must start with a lowercase letter and contain only a-z and 0-9.", nameof(name));
+            throw new ArgumentException("A color name must start with a lowercase letter and contain only a-z and 0-9, with single hyphens between parts that each have a letter (crit-tx).", nameof(name));
         // Uygulamanın tanımladığı anlamsal renk artık paletle değişmez (tanımlamadığı tonlar paletten kopyalandığı gibi kalır).
         if (SemanticColors.ContainsKey(name)) _ownSemanticColors.Add(name);
         SetColorCore(name, shade ?? "", color);
@@ -509,7 +511,7 @@ public sealed partial class TwTheme
     /// theme.SetComponent("menu", "bg-menu item:hover:bg-accent");
     /// </code>
     /// </summary>
-    /// <remarks>The name follows the rule of <see cref="SetColor(string, string, Color)"/>: <c>a-z</c> and <c>0-9</c>, no hyphen.</remarks>
+    /// <remarks>The name follows the rule of <see cref="SetColor(string, string, Color)"/>: <c>a-z</c>, <c>0-9</c> and hyphens between parts.</remarks>
     /// <exception cref="ArgumentException"><paramref name="name"/> breaks the naming rule.</exception>
     public void SetColor(string name, Color light, Color dark)
     {

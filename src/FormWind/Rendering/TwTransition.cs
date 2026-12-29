@@ -56,7 +56,8 @@ public static class TwTransition
         var bounds = ScreenBounds(host);
         var visible = VisibleScreenBounds(host, bounds);
         // A fade still running over the host is in the picture taken from the screen (it shows what is seen now).
-        var picture = visible.IsEmpty ? null : (options?.Capture ?? TwTransitionCapture.Auto) switch
+        var capture = CaptureWithin(host, options);
+        var picture = visible.IsEmpty ? null : capture switch
         {
             TwTransitionCapture.Drawing => TwCapture.TakeByDrawing(host, visible),
             TwTransitionCapture.None => TwCapture.Background(host, visible),
@@ -64,6 +65,8 @@ public static class TwTransition
         };
         var source = TwCapture.LastSource;
         long captured = Stopwatch.GetTimestamp();
+        if (options?.MaxCaptureMs is int budget && picture != null && capture != TwTransitionCapture.None)
+            CaptureBudgets.GetOrCreateValue(host).Measured(Ms(captured - start), budget);
 
         // Eski görüntü önce ekrana çıkar; değişiklik onun altında uygulanıp boyanır, solma ancak ondan sonra başlar.
         var cover = picture is null ? null : TwFadeOut.Cover(picture, visible, host.FindForm(), roundCorners: host is Form);
@@ -94,6 +97,31 @@ public static class TwTransition
             TwDiagnostics.OnTransition(new TwTransitionEventArgs(host, "CrossFade", source.ToString(),
                 Ms(captured - start), Ms(covered - captured), Ms(changed - covered), cover is null ? 0 : Ms(painted - changed),
                 Ms(painted - start), cover is null ? 0 : timing.TotalMs));
+        }
+    }
+
+    // Süren bir yakalama yarıda kesilemez: bütçe, aynı kontrolün önceki yakalamasının süresiyle uygulanır.
+    private static readonly ConditionalWeakTable<Control, CaptureBudget> CaptureBudgets = new ConditionalWeakTable<Control, CaptureBudget>();
+
+    private static TwTransitionCapture CaptureWithin(Control host, TwMotionOptions? options) =>
+        options?.MaxCaptureMs != null && CaptureBudgets.TryGetValue(host, out var budget) && budget.Skip()
+            ? TwTransitionCapture.None
+            : options?.Capture ?? TwTransitionCapture.Auto;
+
+    private sealed class CaptureBudget
+    {
+        // Tek seferlik bir takılma yakalamayı kalıcı kapatmasın diye arada yeniden denenir.
+        private const int TransitionsSkipped = 5;
+
+        private int _skips;
+
+        public void Measured(double milliseconds, int budget) => _skips = milliseconds > budget ? TransitionsSkipped : 0;
+
+        public bool Skip()
+        {
+            if (_skips == 0) return false;
+            _skips--;
+            return true;
         }
     }
 

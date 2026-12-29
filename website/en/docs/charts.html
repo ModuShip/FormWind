@@ -66,6 +66,7 @@ heat.CellClick += (s, e) => status.Text = heat.GetItemText(e.Row, e.Column);
 
 corr.ShowValues = true; corr.ValueFormat = "0.00"; corr.Minimum = -1; corr.Maximum = 1;   // correlation matrix</code></pre>
 <p>When the heatmap is narrow, <code>CreateLegend()</code> returns its legend as a separate <code>TwHeatmapLegend</code> to place elsewhere (a card header, next to a title); the heatmap then stops drawing its own, and the legend follows its data, colors and texts.</p>
+<p><code>ShowRowTotals</code> and <code>ShowColumnTotals</code> add the sums beside and under the grid. <code>IsDimmed = (row, column) =&gt; …</code> fades cells to bring out the others.</p>
 
 <h3 id="progress-rings">Progress rings</h3>
 <p><code>TwRingChart</code> draws concentric rings, outermost first, around a large center text: a single completion ring ("6/9"), or the parts of a product such as OEE = availability × performance × quality. Each ring fills clockwise over a <code>divide-*</code> track; with two or more rings a legend lists the values.</p>
@@ -77,6 +78,7 @@ rings.SetData(("Availability", 82.1), ("Performance", 91.3), ("Quality", 95.2));
 <pre><code class="language-csharp">timeline.ValueFormat = "0 'min'";
 timeline.Items.Add(new TwTimelineEvent(new DateTime(2026, 9, 17), 22, "DR-24410"));
 timeline.Items.Add(new TwTimelineEvent(new DateTime(2026, 9, 26), 31, "DR-24533"));</code></pre>
+<p>Give events a <code>Lane</code> to draw each group on its own row over one time axis, and set <code>ShowIntervals</code> to write the time between consecutive events under them; intervals too narrow for their text are joined ("3 × ~4 d").</p>
 
 <h3 id="stepper">Stepper</h3>
 <p><code>TwStepper</code> shows a flow such as an approval chain: <code>Vertical</code> (with descriptions and badges), <code>Horizontal</code> (compact chips) or <code>Segments</code>. Each <code>TwStep</code> is <code>Pending</code>, <code>Current</code>, <code>Completed</code> or <code>Error</code>.</p>

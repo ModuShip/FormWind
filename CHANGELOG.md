@@ -52,6 +52,20 @@ All notable changes to FormWind are documented in this file. The format follows
   a `ruler` icon.
 - `TwNativeCorners.SetBorderColor(form, color)`: Windows 11's window border color (`DWMWA_BORDER_COLOR`).
 - `TwChip.ClassHeight` is public (read only), as documented.
+- `TwTimeline`: `TwTimelineEvent.Lane` and `Lanes` draw each group of events on its own row over one time axis (↑/↓ move
+  between lanes); `ShowIntervals` and `IntervalFormat` write the time between consecutive events, joining narrow ones.
+- `TwHeatmap`: `IsDimmed` fades cells to bring out the others; `ShowRowTotals`, `ShowColumnTotals`, `GetRowTotal` and
+  `GetColumnTotal`.
+- `TwTextBlock`: several wrapped paragraphs (heading, body, muted) drawn by one control.
+- `TwChip.KeepDotWhenChecked`: a checked chip keeps its colored dot instead of the check mark.
+- `TwSheet.Show` opens a form that is not modal as a sheet; `TwSheetOptions.IncludeModeless` does it for `Show(owner)`
+  calls of an attached owner.
+- `TwMotionOptions.MaxCaptureMs`: after a capture that took longer, the next five cross-fades go without a picture.
+- `TwTabStrip.AllowNoSelection`: `SelectedIndex = -1` leaves no tab selected.
+- `TwAutoTheme.Exclude(form)` / `Include(form)`: state whether a form is styled automatically.
+- `TwGrid.GetSelectionColor` / `GetSelectionForeColor` for a grid that paints cells itself.
+- `TwDpi.Factor`, `TwDpi.Scale(pixels)` and `TwDpi.Changed` (raised when `Simulate` starts or ends).
+- Showcase: `--gallery` shows the controls with their classes in the light and dark theme.
 
 ### Changed
 
@@ -60,6 +74,14 @@ All notable changes to FormWind are documented in this file. The format follows
   `first:` / `last:` / `odd:` / `even:` / `open:` right after `dark:`.
 - **Breaking:** `TwDialog` shows its title once, above the message; the window's title bar stays empty. Set
   `TitlePlacement = TwDialogTitle.Both` for the 0.2.0 look or `Caption` for the `MessageBox` one.
+- Theme color names may have hyphens between parts that each have a letter (`crit-tx`, `ui-card`); digits were allowed
+  already (`tx3`). A part of digits only stays the shade.
+- Shadows, rings and frames on a parent that is not double-buffered are blended with GDI, which does not read the window
+  back: a page of 25 shadowed cards repaints in about 13 ms instead of 56 ms. `TwDiagnostics.ShadowParentReadbacks` now
+  counts only the blends that still go through GDI+.
+- `TwAutoTheme` leaves a form out only when a `TailwindProvider` of its own is in use, not for a field of that type. A form
+  that gives its classes as late as `Shown` should call `TwAutoTheme.Exclude`.
+- `FormWind.xml` describes only public and protected members (about 640 internal ones are left out).
 - `TwDialog.Show` and `Prompt` can be called from any thread, like `MessageBox.Show`: they run on the owner's UI thread,
   or on an STA thread of their own when no owner is given.
 - `TwChipStrip` keeps the `Margin` set on a child that is not a `TwChip` (a "Tags:" label): added to `Gap` beside it and
@@ -73,8 +95,16 @@ All notable changes to FormWind are documented in this file. The format follows
 
 - A hover anchor the pointer reached while another drop-down was open (a `TwSelect` list, a context menu) did not open its
   card until the mouse moved again; it now starts its delay when the drop-down closes.
+- `h-*` on a single-line `TwTextBox` was lost when the font or padding changed, and the text was not centered in a taller
+  box.
+- An `AutoSize` `TwTabStrip` ignored `MinimumSize` and `MaximumSize` in its preferred size.
+- An open `TwSheet` moved off screen when its owner was minimized.
 - `TwCaptionButtons` with `BackColor = Transparent` painted a box of the parent's color over a gradient title bar.
 - `TwOffscreen.Render` with `ExpandToOwned` made a huge picture when an owned window was far from the parked form.
+
+### Documentation
+
+- README: "Which one for what?" (needs and the control or method for them) and "Known pitfalls".
 
 ## [0.2.0] - 2026-11-30
 

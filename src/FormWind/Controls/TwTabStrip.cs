@@ -75,7 +75,9 @@ public class TwTabStrip : Control, ITwChrome, ITwTimed
     private TwChrome _chrome = TwChrome.None;
     private TwTabColors _colors = new TwTabColors();
     private TwTabVariant _variant = TwTabVariant.Underline;
+    private const int NoSelection = -1;
     private int _selectedIndex;
+    private bool _allowNoSelection;
     private int _hoverIndex = -1;
     private TwTween? _slide;
     private Rectangle _slideFrom;
@@ -233,16 +235,40 @@ public class TwTabStrip : Control, ITwChrome, ITwTimed
         }
     }
 
+    /// <summary>
+    /// Lets <see cref="SelectedIndex"/> be -1: no tab is highlighted until the user (or code) picks one, as in a filter that is
+    /// off. With <c>false</c> (default) -1 selects the first tab. Turning it off while nothing is selected selects the first tab.
+    /// </summary>
+    [Category("Behavior"), DefaultValue(false)]
+    public bool AllowNoSelection
+    {
+        get => _allowNoSelection;
+        set
+        {
+            if (_allowNoSelection == value) return;
+            _allowNoSelection = value;
+            if (!value && _selectedIndex < 0) SelectedIndex = 0;
+        }
+    }
+
+    /// <summary>The selected tab; -1 = none, only with <see cref="AllowNoSelection"/>. Other values are kept within the tabs.</summary>
     [Category("Behavior"), DefaultValue(0)]
     public int SelectedIndex
     {
         get => _selectedIndex;
         set
         {
-            var index = _tabs.Count == 0 ? 0 : Math.Max(0, Math.Min(_tabs.Count - 1, value));
+            int first = _allowNoSelection ? NoSelection : 0;
+            var index = Math.Max(first, Math.Min(Math.Max(0, _tabs.Count - 1), value));
             if (index == _selectedIndex) return;
+            // Seçimsiz durumdan gelen ya da oraya giden gösterge kaymaz: kayacağı bir yer yoktur.
+            if (index < 0 || _selectedIndex < 0)
+            {
+                _slide?.Stop();
+                _slideFrom = Rectangle.Empty;
+            }
             // Gösterge (alt çizgi / hap / bölme) eski sekmeden yenisine kayar.
-            if (_selectedIndex >= 0 && _selectedIndex < _bounds.Count)
+            else if (_selectedIndex < _bounds.Count)
             {
                 _slideFrom = _bounds[_selectedIndex];
                 _slide ??= new TwTween(this);
@@ -590,7 +616,15 @@ public class TwTabStrip : Control, ITwChrome, ITwTimed
             height = Math.Max(height, text.Height + padding.Vertical);
         }
         int inset = _variant == TwTabVariant.Segmented ? Scale(4) : 0;
-        return new Size(width + Padding.Horizontal + inset * 2, height + Padding.Vertical + inset * 2);
+        return Constrain(new Size(width + Padding.Horizontal + inset * 2, height + Padding.Vertical + inset * 2));
+    }
+
+    // MinimumSize / MaximumSize (0 = sınır yok); WinForms bunları yalnızca kendi GetPreferredSize'ında uygular.
+    private Size Constrain(Size size)
+    {
+        if (MaximumSize.Width > 0) size.Width = Math.Min(size.Width, MaximumSize.Width);
+        if (MaximumSize.Height > 0) size.Height = Math.Min(size.Height, MaximumSize.Height);
+        return new Size(Math.Max(size.Width, MinimumSize.Width), Math.Max(size.Height, MinimumSize.Height));
     }
 
     protected override void OnFontChanged(EventArgs e)
@@ -710,7 +744,8 @@ public class TwTabStrip : Control, ITwChrome, ITwTimed
         _focusVisible = true;
         switch (e.KeyCode)
         {
-            case Keys.Left: SelectedIndex = _selectedIndex - 1; break;
+            // Seçimi klavye kaldırmaz: ilk sekmede ← bir şey yapmaz.
+            case Keys.Left: if (_selectedIndex > 0) SelectedIndex = _selectedIndex - 1; break;
             case Keys.Right: SelectedIndex = _selectedIndex + 1; break;
             case Keys.Home: SelectedIndex = 0; break;
             case Keys.End: SelectedIndex = _tabs.Count - 1; break;
@@ -787,8 +822,10 @@ public class TwTabStrip : Control, ITwChrome, ITwTimed
             DrawTabContent(g, i, text, FontFor(i), color, flags);
         }
 
-        if (Focused && _focusVisible && _selectedIndex < _bounds.Count)
-            ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(Shift(_bounds[_selectedIndex]), -2, -2));
+        // Seçim yokken odak, → ile seçilecek ilk sekmede görünür.
+        int focused = Math.Max(0, _selectedIndex);
+        if (Focused && _focusVisible && focused < _bounds.Count)
+            ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(Shift(_bounds[focused]), -2, -2));
 
         if (scrolling) PaintFades(g);
         g.Restore(saved);

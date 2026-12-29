@@ -88,6 +88,9 @@ public sealed class TwTexts
         CustomRange = "Özel aralık…",
         AllShifts = "Tümü",
         Apply = "Uygula",
+        IntervalDays = "{0} gün",
+        IntervalHours = "{0} sa",
+        IntervalMinutes = "{0} dk",
     };
 
     /// <summary>Texts for a language: <see cref="Turkish"/> for Turkish, <see cref="English"/> for other languages.</summary>
@@ -201,4 +204,12 @@ public sealed class TwTexts
     /// <summary>The "all shifts" segment of <see cref="TwPeriodPicker"/>.</summary>
     public string AllShifts { get; set; } = "All";
     public string Apply { get; set; } = "Apply";
+    /// <summary>Time between two events of a <see cref="TwTimeline"/>: a day or longer.</summary>
+    public string IntervalDays { get; set; } = "{0} d";
+    /// <summary>Time between two events of a <see cref="TwTimeline"/>: an hour or longer.</summary>
+    public string IntervalHours { get; set; } = "{0} h";
+    /// <summary>Time between two events of a <see cref="TwTimeline"/>: less than an hour.</summary>
+    public string IntervalMinutes { get; set; } = "{0} min";
+    /// <summary>Several intervals of a <see cref="TwTimeline"/> written as one: their number and average.</summary>
+    public string IntervalAverage { get; set; } = "{0} × ~{1}";
 }

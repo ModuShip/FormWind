@@ -536,10 +536,10 @@ internal sealed class TwOutset
             {
                 // Birbirinden uzak kartlarda ortak alan çoğunlukla boştur: her biri kendi alanında harmanlanır.
                 bool separate = (long)area.Width * area.Height > partsArea * 2;
+                bool buffered = sender is not Control parent || IsDoubleBuffered?.Invoke(parent) != false;
                 if (separate)
-                    for (int i = 0; i < _painting.Count; i++) Blend(e.Graphics, _parts[i], _painting[i]);
-                else Blend(e.Graphics, area, _painting.ToArray());
-                CountBlends(sender as Control, separate ? _painting.Count : 1);
+                    for (int i = 0; i < _painting.Count; i++) Blend(e.Graphics, _parts[i], buffered, _painting[i]);
+                else Blend(e.Graphics, area, buffered, _painting.ToArray());
             }
             catch (Exception ex) when (ex is ArgumentException or ExternalException or OutOfMemoryException)
             {
@@ -568,16 +568,16 @@ internal sealed class TwOutset
             return getter is null ? null : (Func<Control, bool>)Delegate.CreateDelegate(typeof(Func<Control, bool>), getter);
         }
 
-        // A blend onto a parent that is not double-buffered makes GDI+ read the window back once.
-        private static void CountBlends(Control? parent, int count)
-        {
-            Interlocked.Add(ref _blends, count);
-            if (parent != null && IsDoubleBuffered?.Invoke(parent) == false) Interlocked.Add(ref _readbacks, count);
-        }
-
         // Saydam bir resme çizip hedefe tek seferde harmanlar (sırayla üst üste bindirme birleşmelidir: sonuç aynıdır).
-        private static void Blend(Graphics target, Rectangle area, params TwOutset[] outsets)
+        private static void Blend(Graphics target, Rectangle area, bool buffered, params TwOutset[] outsets)
         {
+            Interlocked.Increment(ref _blends);
+            if (!buffered)
+            {
+                // Pencereye doğrudan çizilirken GDI+ her harmanlamada pencereyi geri okur; GDI okumadan harmanlar.
+                if (TwAlphaBlend.TryDraw(target, area, g => { foreach (var outset in outsets) PaintOne(outset, g, area); })) return;
+                Interlocked.Increment(ref _readbacks);
+            }
             using var picture = new Bitmap(area.Width, area.Height, PixelFormat.Format32bppPArgb);
             using (var g = Graphics.FromImage(picture))
             {

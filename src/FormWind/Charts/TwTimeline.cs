@@ -14,6 +14,7 @@ public sealed class TwTimelineEvent : TwChartItem
 {
     private DateTime _time;
     private double _value;
+    private string _lane = "";
 
     public TwTimelineEvent()
     {
@@ -24,6 +25,17 @@ public sealed class TwTimelineEvent : TwChartItem
         _time = time;
         _value = value;
         Label = label;
+    }
+
+    /// <summary>The lane (row) the event is drawn on (see <see cref="TwTimeline.Lanes"/>); empty = no lane.</summary>
+    public string Lane
+    {
+        get => _lane;
+        set
+        {
+            _lane = value ?? "";
+            OnChanged();
+        }
     }
 
     public DateTime Time
@@ -53,6 +65,8 @@ public sealed class TwTimelineEvent : TwChartItem
 /// joined by a line from the first to the last. Shows how often something recurs and whether the gaps shrink. Dots use the
 /// event's color or <c>accent-*</c>; the axis uses <c>divide-*</c> and the texts <c>label:text-*</c>. Hovering or the arrow
 /// keys show an event's label, date and value; screen readers get one item per event, in time order.
+/// Events with a <see cref="TwTimelineEvent.Lane"/> are drawn on one row per lane (a machine, a failure tag) over a common
+/// time axis, and <see cref="ShowIntervals"/> writes the time between consecutive events under them.
 /// <code>
 /// timeline.Items.Add(new TwTimelineEvent(new DateTime(2026, 9, 17), 22, "DR-24410"));
 /// timeline.Items.Add(new TwTimelineEvent(new DateTime(2026, 9, 26), 31, "DR-24533"));
@@ -61,7 +75,7 @@ public sealed class TwTimelineEvent : TwChartItem
 [ToolboxItem(true)]
 [DefaultEvent(nameof(ItemClick))]
 [Description("Events on a time axis.")]
-public class TwTimeline : Control, ITwChartControl, ITwChartItems
+public partial class TwTimeline : Control, ITwChartControl, ITwChartItems
 {
     private DateTime? _start;
     private DateTime? _end;
@@ -259,38 +273,41 @@ public class TwTimeline : Control, ITwChartControl, ITwChartItems
 
     private const TextFormatFlags Flags = TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding;
 
-    private float MaxRadius => 9 * DpiScale;
-
     private string DateText(DateTime time) => time.ToString(_dateFormat, CultureInfo.CurrentCulture);
 
-    /// <summary>The axis line (left to right at its height) and each event's dot center and radius.</summary>
+    /// <summary>The axis line (left to right, at the height of the first lane) and each event's dot center and radius.</summary>
     internal (float Left, float Right, float Y, PointF[] Centers, float[] Radii) ComputeLayout()
     {
+        var rows = ComputeRows();
+        var (left, right, centers, radii) = PlaceEvents(rows);
+        return (left, right, rows.DotY(0), centers, radii);
+    }
+
+    private (float Left, float Right, PointF[] Centers, float[] Radii) PlaceEvents(TimelineRows rows)
+    {
         float s = DpiScale;
-        int line = TextRenderer.MeasureText("Ag", Font, Size.Empty, Flags).Height;
-        var content = Rectangle.FromLTRB(Padding.Left, Padding.Top, Math.Max(Padding.Left, Width - Padding.Right), Math.Max(Padding.Top, Height - Padding.Bottom));
+        float maxRadius = rows.MaxRadius;
         // Tarih üstte, değer altta; uçlardaki etiketler taşmasın diye eksen yarım etiket genişliği içeride başlar.
         int edge = Items.Count == 0 ? 0 : Items.Max(e => Math.Max(TextRenderer.MeasureText(DateText(e.Time), Font, Size.Empty, Flags).Width,
             TextRenderer.MeasureText(TwCharts.Format(e.Value, _valueFormat), Font, Size.Empty, Flags).Width)) / 2;
-        float left = content.Left + Math.Max(MaxRadius, edge), right = Math.Max(left + 1, content.Right - Math.Max(MaxRadius, edge));
-        float y = content.Top + line + 6 * s + MaxRadius;
+        float left = rows.Left + Math.Max(maxRadius, edge), right = Math.Max(left + 1, rows.Right - Math.Max(maxRadius, edge));
         var centers = new PointF[Items.Count];
         var radii = new float[Items.Count];
-        if (Items.Count == 0) return (left, right, y, centers, radii);
+        if (Items.Count == 0) return (left, right, centers, radii);
         var start = _start ?? Items.Min(e => e.Time);
         var end = _end ?? Items.Max(e => e.Time);
         double span = (end - start).TotalSeconds;
         double max = Items.Select(e => Math.Abs(e.Value)).Where(v => !double.IsNaN(v) && !double.IsInfinity(v)).DefaultIfEmpty(0).Max();
-        float min = 4 * s;
+        float min = Math.Min(4 * s, maxRadius);
         for (int i = 0; i < Items.Count; i++)
         {
             double t = span <= 0 ? 0.5 : Math.Max(0, Math.Min(1, (Items[i].Time - start).TotalSeconds / span));
-            centers[i] = new PointF(left + (float)t * (right - left), y);
+            centers[i] = new PointF(left + (float)t * (right - left), rows.DotY(rows.IndexOf(Items[i].Lane)));
             double v = Math.Abs(Items[i].Value);
             // Alan değerle orantılı: yarıçap karekökle büyür.
-            radii[i] = max > 0 && !double.IsNaN(v) ? min + (MaxRadius - min) * (float)Math.Sqrt(Math.Min(1, v / max)) : min;
+            radii[i] = max > 0 && !double.IsNaN(v) ? min + (maxRadius - min) * (float)Math.Sqrt(Math.Min(1, v / max)) : min;
         }
-        return (left, right, y, centers, radii);
+        return (left, right, centers, radii);
     }
 
     // ---- Çizim ----
@@ -301,7 +318,8 @@ public class TwTimeline : Control, ITwChartControl, ITwChartItems
         TwPainter.PaintParentBackground(this, g);
         if (BackColor.A > 0) using (var brush = new SolidBrush(BackColor)) g.FillRectangle(brush, ClientRectangle);
         float s = DpiScale;
-        var (left, right, y, centers, radii) = ComputeLayout();
+        var rows = ComputeRows();
+        var (left, right, centers, radii) = PlaceEvents(rows);
         var surface = TwCharts.Surface(this);
         var muted = TwCharts.Muted(this, _colors);
         var order = Order();
@@ -311,13 +329,17 @@ public class TwTimeline : Control, ITwChartControl, ITwChartItems
 
         var state = g.Save();
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        using (var axis = new Pen(TwCharts.Grid(this, _colors), 2 * s)) g.DrawLine(axis, left - MaxRadius, y, right + MaxRadius, y);
-        if (order.Count > 1)
+        using (var axis = new Pen(TwCharts.Grid(this, _colors), 2 * s))
+            for (int row = 0; row < rows.Count; row++)
+                g.DrawLine(axis, left - rows.MaxRadius, rows.DotY(row), right + rows.MaxRadius, rows.DotY(row));
+        var lanes = order.GroupBy(i => rows.IndexOf(Items[i].Lane)).Select(lane => lane.ToList()).ToList();
+        foreach (var lane in lanes.Where(lane => lane.Count > 1))
         {
-            var color = GetEventColor(order[order.Count - 1]);
+            int first = lane[0], last = lane[lane.Count - 1];
+            var color = GetEventColor(last);
             using var link = new Pen(Color.FromArgb(150, Enabled ? color : TwCharts.Blend(color, surface, 0.5f)), 2 * s);
             // Açılışta birleştiren çizgi soldan sağa uzar.
-            g.DrawLine(link, centers[order[0]], TwChartMotion.Lerp(centers[order[0]], centers[order[order.Count - 1]], Motion.IntroOverall));
+            g.DrawLine(link, centers[first], TwChartMotion.Lerp(centers[first], centers[last], Motion.IntroOverall));
         }
         foreach (int i in order)
         {
@@ -328,24 +350,30 @@ public class TwTimeline : Control, ITwChartControl, ITwChartItems
             using (var ring = new SolidBrush(surface)) g.FillEllipse(ring, centers[i].X - r - 2 * s, centers[i].Y - r - 2 * s, (r + 2 * s) * 2, (r + 2 * s) * 2);
             using (var fill = new SolidBrush(color)) g.FillEllipse(fill, centers[i].X - r, centers[i].Y - r, r * 2, r * 2);
         }
+        // Konumlar oynarken aralıklar sürekli yeniden birleşip titremesin diye hareket bitince çizilir.
+        if (rows.ShowIntervals && !Motion.IntroRunning && !Motion.ChangeRunning)
+            foreach (var lane in lanes) PaintIntervals(g, lane, centers, rows, surface, muted, s);
         g.Restore(state);
+        if (rows.HasLanes) PaintLaneLabels(g, rows, left, right, muted);
 
         // Tarih ve değer etiketleri; öncekiyle çakışan atlanır (vurgulanan her zaman yazılır).
-        float lastRight = float.MinValue;
+        var lastRight = Enumerable.Repeat(float.MinValue, rows.Count).ToArray();
         using var bold = new Font(Font, FontStyle.Bold);
         foreach (int i in order)
         {
             // Etiketler noktası açıldıkça yazılır.
             if (Motion.IntroRunning && Motion.IntroProgress(order.IndexOf(i)) < 0.9f) continue;
+            int row = rows.IndexOf(Items[i].Lane);
+            float y = rows.DotY(row);
             var date = DateText(Items[i].Time);
             var value = TwCharts.Format(Items[i].Value, _valueFormat);
             var dateSize = TextRenderer.MeasureText(date, Font, Size.Empty, Flags);
             var valueSize = TextRenderer.MeasureText(value, bold, Size.Empty, Flags);
             float half = Math.Max(dateSize.Width, valueSize.Width) / 2f;
-            if (centers[i].X - half < lastRight + 4 * s && i != _hover) continue;
-            lastRight = centers[i].X + half;
-            TextRenderer.DrawText(g, date, Font, new Point((int)(centers[i].X - dateSize.Width / 2f), (int)(y - MaxRadius - 6 * s - dateSize.Height)), muted, Flags);
-            TextRenderer.DrawText(g, value, bold, new Point((int)(centers[i].X - valueSize.Width / 2f), (int)(y + MaxRadius + 6 * s)), ForeColor, Flags);
+            if (centers[i].X - half < lastRight[row] + 4 * s && i != _hover) continue;
+            lastRight[row] = centers[i].X + half;
+            if (rows.ShowDates) TextRenderer.DrawText(g, date, Font, new Point((int)(centers[i].X - dateSize.Width / 2f), (int)(y - rows.MaxRadius - 6 * s - dateSize.Height)), muted, Flags);
+            if (rows.ShowValues) TextRenderer.DrawText(g, value, bold, new Point((int)(centers[i].X - valueSize.Width / 2f), (int)(y + rows.MaxRadius + 6 * s)), ForeColor, Flags);
         }
 
         if (_hover >= 0)
@@ -406,7 +434,8 @@ public class TwTimeline : Control, ITwChartControl, ITwChartItems
     }
 
     protected override bool IsInputKey(Keys keyData) =>
-        (keyData & ~Keys.Shift) is Keys.Left or Keys.Right or Keys.Home or Keys.End || base.IsInputKey(keyData);
+        (keyData & ~Keys.Shift) is Keys.Left or Keys.Right or Keys.Home or Keys.End
+        || HasLanes && (keyData & ~Keys.Shift) is Keys.Up or Keys.Down || base.IsInputKey(keyData);
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
@@ -420,6 +449,8 @@ public class TwTimeline : Control, ITwChartControl, ITwChartItems
             case Keys.Right: HoverIndex = order[Math.Min(order.Count - 1, position + 1)]; break;
             case Keys.Home: HoverIndex = order[0]; break;
             case Keys.End: HoverIndex = order[order.Count - 1]; break;
+            case Keys.Up when HasLanes: HoverIndex = InNextLane(-1); break;
+            case Keys.Down when HasLanes: HoverIndex = InNextLane(1); break;
             case Keys.Enter when _hover >= 0: ItemClick?.Invoke(this, new TwChartItemEventArgs(_hover, Items[_hover].Label)); break;
             default: return;
         }
@@ -462,11 +493,11 @@ public class TwTimeline : Control, ITwChartControl, ITwChartItems
         return Rectangle.Round(new RectangleF(centers[i].X - r, centers[i].Y - r, r * 2, r * 2));
     }
 
-    /// <summary>Text of an event for screen readers: label, date and value.</summary>
+    /// <summary>Text of an event for screen readers: lane, label, date and value.</summary>
     public string GetItemText(int index)
     {
         var ev = Items[index];
-        return (ev.Label.Length > 0 ? ev.Label + ", " : "") + DateText(ev.Time) + ": " + TwCharts.Format(ev.Value, _valueFormat);
+        return (ev.Lane.Length > 0 ? ev.Lane + ", " : "") + (ev.Label.Length > 0 ? ev.Label + ", " : "") + DateText(ev.Time) + ": " + TwCharts.Format(ev.Value, _valueFormat);
     }
 
     string ITwChartItems.ItemText(int index) => GetItemText(Order()[index]);

@@ -1,0 +1,46 @@
+<Project>
+
+  <!--
+    FormWind.xml yalnız uygulamanın kullanabildiği üyeleri anlatsın: derleyici internal üyelerin /// açıklamalarını da yazar,
+    belgede görünen ama derlenmeyen bir ad (TwChip.ClassHeight, 0.2.0) yanıltır. Genel adların listesi PublicAPI.*.txt'dir;
+    eksiksizliğini RS0016/RS0017 denetler. Sonucu XmlDocumentationTests yansımayla doğrular.
+  -->
+  <UsingTask TaskName="KeepPublicDocumentation" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Documentation ParameterType="System.String" Required="true" />
+      <PublicApi ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.Collections.Generic" />
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Linq" />
+      <Using Namespace="System.Text.RegularExpressions" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        // "static FormWind.TwGrid<T>.Foo(int x) -> void", "FormWind.TwState.Even = 1 -> …" => FormWind.TwGrid.Foo, FormWind.TwState.Even
+        var names = new HashSet<string>(PublicApi.SelectMany(file => File.ReadLines(file.ItemSpec)).Select(line =>
+        {
+            line = Regex.Replace(line, @"^((static|override|virtual|abstract|const|readonly|sealed|~) ?)*", "");
+            string name = Regex.Replace(Regex.Match(line, @"^[^\(\[ ]*(<[^\(]*?>[^\(\[ ]*)*").Value, "<.*?>", "");
+            return Regex.Replace(name, @"\.(get|set|init|add|remove)$", "").Replace(".this", ".Item");
+        }));
+        var document = System.Xml.Linq.XDocument.Load(Documentation, System.Xml.Linq.LoadOptions.PreserveWhitespace);
+        var hidden = document.Descendants("member").Where(member =>
+        {
+            string name = Regex.Replace(member.Attribute("name").Value.Substring(2).Split('(')[0], @"`+\d+", "");
+            int dot = name.LastIndexOf(".#ctor", System.StringComparison.Ordinal);
+            if (dot >= 0) name = name.Substring(0, dot) + name.Substring(name.LastIndexOf('.', dot - 1), dot - name.LastIndexOf('.', dot - 1));
+            return !names.Contains(name) && !name.Contains(".op_");
+        }).ToList();
+        if (hidden.Count == 0) return true;
+        foreach (var member in hidden) member.Remove();
+        document.Save(Documentation, System.Xml.Linq.SaveOptions.DisableFormatting);
+        Log.LogMessage(Microsoft.Build.Framework.MessageImportance.Low, "Internal members left out of the documentation: " + hidden.Count);
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="KeepPublicDocumentation" AfterTargets="CoreCompile" Condition="'$(DesignTimeBuild)' != 'true' and Exists('@(DocFileItem)')">
+    <KeepPublicDocumentation Documentation="@(DocFileItem->'%(FullPath)')" PublicApi="PublicAPI.Shipped.txt;PublicAPI.Unshipped.txt" />
+  </Target>
+
+</Project>

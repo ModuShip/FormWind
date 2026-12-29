@@ -105,6 +105,25 @@ public static partial class TwGrid
 
     /// <summary>Number of rows visible to the user (excluding the new row).</summary>
     public static int DataRowCount(DataGridView grid) => grid.Rows.Count - (grid.AllowUserToAddRows && grid.Rows.Count > 0 ? 1 : 0);
+
+    /// <summary>
+    /// Background of selected rows, for cells the application paints itself: the grid's <c>selected:bg-*</c> color, or the one
+    /// set on <see cref="DataGridView.RowsDefaultCellStyle"/> (it wins, as in the grid's own drawing). A style of a single row or
+    /// cell is not considered; in <c>CellPainting</c> use <c>e.CellStyle</c>. Read it when painting: it changes with the theme.
+    /// </summary>
+    public static Color GetSelectionColor(DataGridView grid) => SelectionStyle(grid, s => s.SelectionBackColor, SystemColors.Highlight);
+
+    /// <summary>Text color of selected rows (<c>selected:text-*</c>); see <see cref="GetSelectionColor"/>.</summary>
+    public static Color GetSelectionForeColor(DataGridView grid) => SelectionStyle(grid, s => s.SelectionForeColor, SystemColors.HighlightText);
+
+    private static Color SelectionStyle(DataGridView grid, Func<DataGridViewCellStyle, Color> read, Color fallback)
+    {
+        if (grid is null) throw new ArgumentNullException(nameof(grid));
+        var rows = read(grid.RowsDefaultCellStyle);
+        if (!rows.IsEmpty) return rows;
+        var cells = read(grid.DefaultCellStyle);
+        return cells.IsEmpty ? fallback : cells;
+    }
 }
 
 /// <summary>Colors and fonts of the <c>match:</c>, <c>group:</c> and <c>footer:</c> parts (<c>null</c> = derived from the grid).</summary>

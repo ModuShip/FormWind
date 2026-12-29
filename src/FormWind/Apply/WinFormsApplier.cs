@@ -113,6 +113,11 @@ public class WinFormsApplier : IStyleApplier
             cardStrip.NavSpacing = style.GapY;
         }
         if (control is TwHeading heading) ApplyHeadingParts(heading, context);
+        if (control is TwTextBlock textBlock)
+        {
+            if (style.GapY is int paragraphGap) textBlock.ParagraphGap = paragraphGap;
+            ApplyTitleParts(context, textBlock, textBlock.SetPartStyles);
+        }
         if (control is TwPageHeader pageHeader)
         {
             if (style.GapX is int headerGap) pageHeader.Gap = headerGap;
@@ -882,6 +887,8 @@ public class WinFormsApplier : IStyleApplier
         int? classHeight = style.Height is { IsPixels: true } height ? (int)Math.Round(height.Value * scale) : null;
         // AutoSize çipin boyunu üst yerleşim (FlowLayoutPanel) GetPreferredSize'dan alır; h-* tercih edilen boya da girer.
         if (control is TwChip chip) chip.ClassHeight = classHeight;
+        // Tek satırlı kutu yüksekliğini yazısından hesaplar; h-* sonraki font ve boşluk değişimlerinde de kalır.
+        if (control is TwTextBox box) box.ClassHeight = classHeight;
         // Ayar satırı kendi boyunu içerikten hesaplar; h-* en küçük yüksekliğidir.
         if (control is TwSettingRow row)
         {

@@ -70,6 +70,7 @@ public sealed class PartPrefixAnalyzer : DiagnosticAnalyzer
         ["FormWind.TwSettingRow"] = Title,
         ["FormWind.TwChip"] = new[] { "icon", "dot", "remove" },
         ["FormWind.TwHeading"] = new[] { "hint" },
+        ["FormWind.TwTextBlock"] = Title,
         ["FormWind.TwPageHeader"] = Title,
         ["FormWind.TwCard"] = Title,
         ["FormWind.TwPager"] = new[] { "selected", "item" },

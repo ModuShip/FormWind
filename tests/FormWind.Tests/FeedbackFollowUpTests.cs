@@ -186,12 +186,13 @@ public class FeedbackFollowUpTests
     });
 
     [Fact]
-    public void Shadow_blends_onto_a_parent_that_is_not_double_buffered_count_as_readbacks() => Sta.Run(() =>
+    public void Shadow_blends_onto_a_parent_that_is_not_double_buffered_read_nothing_back() => Sta.Run(() =>
     {
         using var provider = new TailwindProvider();
         var (blends, readbacks) = PaintShadowOn(provider, new Panel());
         Assert.True(blends > 0);
-        Assert.Equal(blends, readbacks);
+        // 0.2.0'da her harmanlama pencereyi geri okuyordu; artık GDI ile harmanlanır (TwAlphaBlend).
+        Assert.Equal(0, readbacks);
     });
 
     [Fact]

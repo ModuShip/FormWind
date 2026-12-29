@@ -42,6 +42,7 @@ public class TwChip : Control, ITwChrome, ITwCheckable
     private bool _clickable;
     private bool _checkable;
     private bool _checked;
+    private bool _keepDotWhenChecked;
     private bool _hoverRemove;
     private bool _pressedRemove;
     private bool _focusVisible;
@@ -192,6 +193,23 @@ public class TwChip : Control, ITwChrome, ITwCheckable
     // DotColor özelliği class'tan (dot:bg-*) önce gelir.
     private Color LeadingDotColor => !_dotColor.IsEmpty ? _dotColor : _parts.DotColor ?? Color.Empty;
 
+    /// <summary>
+    /// A checked chip keeps its leading dot (<see cref="DotColor"/> or <c>dot:bg-*</c>) instead of showing a check mark in its
+    /// place, for filters whose dot color names a category; show the checked state with <c>checked:</c> classes
+    /// (<c>checked:bg-* checked:border-*</c>). Off by default; without a dot the check mark is shown as before.
+    /// </summary>
+    [Category("Appearance"), DefaultValue(false)]
+    public bool KeepDotWhenChecked
+    {
+        get => _keepDotWhenChecked;
+        set
+        {
+            if (_keepDotWhenChecked == value) return;
+            _keepDotWhenChecked = value;
+            Relayout();
+        }
+    }
+
     /// <summary>Styles of the parts from the chip's classes (device pixels); <see cref="TwChipParts.Default"/> = built-in look.</summary>
     internal TwChipParts Parts
     {
@@ -208,7 +226,7 @@ public class TwChip : Control, ITwChrome, ITwCheckable
     private Color Dim(Color color) => Enabled || _parts.DisabledFromClasses ? color : Color.FromArgb(128 * color.A / 255, color);
 
     // Başta ne çizilir: simge, işaretliyken onay işareti ya da durum noktası.
-    private string? LeadingIcon => _iconName ?? (_checkable && _checked ? "check" : null);
+    private string? LeadingIcon => _iconName ?? (_checkable && _checked && !(_keepDotWhenChecked && !LeadingDotColor.IsEmpty) ? "check" : null);
 
     private int LeadingWidth => LeadingIcon != null ? IconEm : !LeadingDotColor.IsEmpty ? _parts.DotSize ?? ScalePixels(6) : 0;
 

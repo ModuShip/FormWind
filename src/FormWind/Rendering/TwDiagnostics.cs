@@ -57,9 +57,10 @@ public static class TwDiagnostics
     public static long ShadowParentBlends => TwOutset.ParentBlends;
 
     /// <summary>
-    /// The blends of <see cref="ShadowParentBlends"/> made onto a parent that is not double-buffered. On such a parent
-    /// GDI+ reads the window back for each blend, which is what composing the shadows off screen saves: when this stays
-    /// 0 while <see cref="ShadowParentBlends"/> grows, the parents are double-buffered and their shadows were already cheap.
+    /// The blends of <see cref="ShadowParentBlends"/> for which GDI+ read the window back. A parent that is not
+    /// double-buffered is blended with GDI, which reads nothing back, so this grows only when GDI cannot be used (a
+    /// <c>Paint</c> handler of the parent left a transform or a clip on the graphics); setting the parent's
+    /// <c>DoubleBuffered</c> avoids it there too.
     /// </summary>
     public static long ShadowParentReadbacks => TwOutset.ParentReadbacks;
 
