@@ -5,6 +5,8 @@ All notable changes to FormWind are documented in this file. The format follows
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-29
+
 ### Added
 
 - Design tokens in `tw.config.json`: `borderRadius`, `fontSize`, `spacing` and `boxShadow` (Tailwind's theme keys) define
@@ -1022,7 +1024,8 @@ First public preview.
 - The multi-line `Classes` editor window ("…") is available only in the .NET Framework Designer; in the .NET 8+
   Designer, `Classes` is a drop-down with free text, and the smart tag and class builder work as usual.
 
-[Unreleased]: https://github.com/ModuShip/FormWind/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/ModuShip/FormWind/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/ModuShip/FormWind/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/ModuShip/FormWind/compare/v0.1.10-preview.4...v0.2.0
 [0.1.10-preview.4]: https://github.com/ModuShip/FormWind/compare/v0.1.10-preview.3...v0.1.10-preview.4
 [0.1.10-preview.3]: https://github.com/ModuShip/FormWind/compare/v0.1.10-preview.2...v0.1.10-preview.3

@@ -25,3 +25,11 @@ FW003 | FormWind | Warning | UnknownIconAnalyzer
 Rule ID | Category | Severity | Notes
 --------|----------|----------|-------
 FW004 | FormWind | Warning | MalformedClassAnalyzer
+
+## Release 0.2.1
+
+### New Rules
+
+Rule ID | Category | Severity | Notes
+--------|----------|----------|-------
+FW005 | FormWind | Warning | PartPrefixAnalyzer
